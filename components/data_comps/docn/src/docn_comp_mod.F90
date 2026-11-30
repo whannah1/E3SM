@@ -29,6 +29,7 @@ module docn_comp_mod
   use docn_shr_mod   , only: rest_file      ! namelist input
   use docn_shr_mod   , only: rest_file_strm ! namelist input
   use docn_shr_mod   , only: sst_constant_value ! namelist input
+  use docn_shr_mod   , only: sst_aquap_offset   ! namelist input
   use docn_shr_mod   , only: RSO_relax_tau      ! namelist input for relaxed slab ocean (RSO)
   use docn_shr_mod   , only: RSO_fixed_MLD      ! namelist input for relaxed slab ocean (RSO)
   use docn_shr_mod   , only: nullstr
@@ -765,7 +766,7 @@ CONTAINS
        end do
        call prescribed_sst(xc, yc, lsize, aquap_option, o2x%rAttr(kt,:))
        do n = 1,lsize
-          o2x%rAttr(kt,n) = o2x%rAttr(kt,n) + TkFrz
+          o2x%rAttr(kt,n) = o2x%rAttr(kt,n) + TkFrz + sst_aquap_offset
           if (ksomask /= 0) then
              o2x%rAttr(ksomask, n) = ggrid%data%rAttr(kfrac,n)
           end if

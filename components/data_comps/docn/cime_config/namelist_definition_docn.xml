@@ -698,6 +698,19 @@
     </values>
   </entry>
 
+  <entry id="sst_aquap_offset">
+    <type>real</type>
+    <category>docn</category>
+    <group>docn_nml</group>
+    <desc>
+      Uniform offset (K) added to the analytic aquaplanet SST
+      when data ocean mode is sst_aquap[n] (preserves the SST gradients)
+    </desc>
+    <values>
+      <value>0.0</value>
+    </values>
+  </entry>
+
   <entry id="RSO_relax_tau" per_stream_entry="true">
     <type>real(30)</type>
     <category>docn</category>
