@@ -181,6 +181,9 @@ void Functions<S,D>::zm_closure(
     if (dadt != 0) {
       cld_base_mass_flux = Kokkos::max(dltaa/runtime_opt.tau/dadt, Real(0));
     }
+    if (runtime_opt.zm_microp && mx - cldtop_klev < 2) {
+      cld_base_mass_flux = 0;
+    }
   });
 
   workspace.template release_many_contiguous<3>({&dtmdt, &dqmdt, &dboydt});

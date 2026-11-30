@@ -39,7 +39,8 @@ void Functions<S,D>::zm_conv_evap(
   const uview_1d<Real>& ntprprd, // net precip production in layer          [kg/kg/s]
   const uview_1d<Real>& ntsnprd, // net snow production in layer            [kg/kg/s]
   const uview_1d<Real>& flxprec, // Convective flux of prec at interfaces   [kg/m2/s]
-  const uview_1d<Real>& flxsnow) // Convective flux of snow at interfaces   [kg/m2/s])
+  const uview_1d<Real>& flxsnow, // Convective flux of snow at interfaces   [kg/m2/s])
+  const uview_1d<const Real>& prdsnow) // snow production (zm_microp only)  [kg/kg/s]
 {
   // perturbation constant used in pergro snow fraction guard
 
@@ -92,7 +93,7 @@ void Functions<S,D>::zm_conv_evap(
       }
 
       // snow production rate from microphysics; 0 when zm_microp not active
-      const Real prdsnow_k = 0;
+      const Real prdsnow_k = (runtime_opt.zm_microp && prdsnow.size() > 0) ? prdsnow(k) : Real(0);
 
       // Melt snow falling into layer, if necessary.
       Real flxsntm, snowmlt;

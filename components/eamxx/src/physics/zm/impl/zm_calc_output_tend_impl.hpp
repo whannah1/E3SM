@@ -40,14 +40,29 @@ void Functions<S,D>::zm_calc_output_tend(
   // Outputs
   const uview_1d<Real>& dsdt, // output tendency for dry energy
   const uview_1d<Real>& dqdt, // output tendency for specific humidity
-  const uview_1d<Real>& dl) // output tendency for cloud liquid water
+  const uview_1d<Real>& dl, // output tendency for cloud liquid water
+  // Optional (zm_microp only)
+  const ZmMicropCol& mp, // zm_microp column arrays
+  const uview_1d<Real>& dif, // detrainment of cloud ice
+  const uview_1d<Real>& dsf, // detrainment of snow
+  const uview_1d<Real>& dnlf, // detrainment of cloud liquid number
+  const uview_1d<Real>& dnif, // detrainment of cloud ice number
+  const uview_1d<Real>& dnsf) // detrainment of snow number
 {
+  const bool use_microp = (mp.frz.size() > 0);
   //----------------------------------------------------------------------------
   // initialize variables
   Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg, pver), [&] (const Int& k) {
     dsdt(k) = 0;
     dqdt(k) = 0;
     dl(k)   = 0;
+    if (use_microp) {
+      dif(k)  = 0;
+      dsf(k)  = 0;
+      dnlf(k) = 0;
+      dnif(k) = 0;
+      dnsf(k) = 0;
+    }
   });
 
   team.team_barrier();
@@ -67,7 +82,19 @@ void Functions<S,D>::zm_calc_output_tend(
                 +mflx_dn(k+1)*(q_dnd(k+1)-q_int(k+1)) - mflx_dn(k)*(q_dnd(k)-q_int(k))
               )/p_del(k);
 
-    dl(k) = detr_up(k)*ql(k+1);
+    if (use_microp) {
+      // freezing heat of the updraft condensate, and detrainment of the
+      // microphysics condensate species (cloud liquid, cloud ice, snow)
+      dsdt(k) = dsdt(k) + PC::LatIce.value/PC::Cpair.value*mp.frz(k);
+      dif (k) = detr_up(k)*mp.qide(k+1);
+      dnlf(k) = detr_up(k)*mp.ncde(k+1);
+      dnif(k) = detr_up(k)*mp.nide(k+1);
+      dsf (k) = detr_up(k)*mp.qsde(k+1);
+      dnsf(k) = detr_up(k)*mp.nsde(k+1);
+      dl  (k) = detr_up(k)*mp.qcde(k+1);
+    } else {
+      dl(k) = detr_up(k)*ql(k+1);
+    }
   });
 
   team.team_barrier();

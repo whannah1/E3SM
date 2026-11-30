@@ -91,6 +91,7 @@ void ZMDeepConvection::create_requests ()
   add_field<Computed>("zm_activity",          scalar2d,     none,   grid_name);
   add_field<Computed>("zm_cldtop_klev",       scalar2d,     none,   grid_name);
   add_field<Computed>("zm_msemax_klev",       scalar2d,     none,   grid_name);
+  add_field<Computed>("zm_lel_klev",          scalar2d,     none,   grid_name);
 
   add_field<Computed>("zm_detr_qc",           scalar3d_mid, kg/kg/s,grid_name, pack_size);
   add_field<Computed>("zm_detr_qi",           scalar3d_mid, kg/kg/s,grid_name, pack_size);
@@ -215,6 +216,23 @@ void ZMDeepConvection::run_impl (const double dt)
   // initialize output buffer variables
   zm_output.init_all(m_ncol, nlev_mid);
 
+  // zm_microp outputs (not part of the buffer)
+  if (zm_opts.zm_microp && zm_output.mp_sprd.size() == 0) {
+    zm_output.mp_sprd = ZMF::view_2d<Real>("zm_output.mp_sprd", m_ncol, nlev_mid);
+    zm_output.mp_dif  = ZMF::view_2d<Real>("zm_output.mp_dif",  m_ncol, nlev_mid);
+    zm_output.mp_dsf  = ZMF::view_2d<Real>("zm_output.mp_dsf",  m_ncol, nlev_mid);
+    zm_output.mp_dnlf = ZMF::view_2d<Real>("zm_output.mp_dnlf", m_ncol, nlev_mid);
+    zm_output.mp_dnif = ZMF::view_2d<Real>("zm_output.mp_dnif", m_ncol, nlev_mid);
+    zm_output.mp_dnsf = ZMF::view_2d<Real>("zm_output.mp_dnsf", m_ncol, nlev_mid);
+  }
+  const bool use_microp = zm_opts.zm_microp;
+  const auto loc_zm_output_mp_sprd = zm_output.mp_sprd;
+  const auto loc_zm_output_mp_dif  = zm_output.mp_dif;
+  const auto loc_zm_output_mp_dsf  = zm_output.mp_dsf;
+  const auto loc_zm_output_mp_dnlf = zm_output.mp_dnlf;
+  const auto loc_zm_output_mp_dnif = zm_output.mp_dnif;
+  const auto loc_zm_output_mp_dnsf = zm_output.mp_dnsf;
+
   //----------------------------------------------------------------------------
   // create local temporaries of input variables to avoid "Implicit capture" warning
   const auto loc_zm_input_phis      = zm_input.phis;
@@ -332,7 +350,10 @@ void ZMDeepConvection::run_impl (const double dt)
                     zm_output.mflx_dn, zm_output.entr_dn,
                     zm_output.p_del_mb, zm_output.dsubcld,
                     zm_output.ql, zm_output.rliq, zm_output.rain_prod, zm_output.dlf,
-                    zm_output.ktm, zm_output.kbm );
+                    zm_output.ktm, zm_output.kbm,
+                    zm_output.lel_klev,
+                    zm_output.mp_sprd, zm_output.mp_dif, zm_output.mp_dsf,
+                    zm_output.mp_dnlf, zm_output.mp_dnif, zm_output.mp_dnsf );
   stop_timer("EAMxx::zm::main");
 
   //--------------------------------------------------------------------------
@@ -455,7 +476,9 @@ void ZMDeepConvection::run_impl (const double dt)
       p_mid_i, p_del_i, tmp_T_mid_i, tmp_qv_i, rain_prod_i, cldfrac_i,
       tend_tmp_s_i, tend_tmp_qv_i, tend_s_snwprd_i, tend_s_snwevmlt_i,
       loc_zm_output_prec(i), loc_zm_output_snow(i),
-      ntprprd_i, ntsnprd_i, flxprec_i, flxsnow_i );
+      ntprprd_i, ntsnprd_i, flxprec_i, flxsnow_i,
+      use_microp ? ZMF::uview_1d<const Real>(ekat::subview(loc_zm_output_mp_sprd, i))
+                 : ZMF::uview_1d<const Real>() );
 
     // add zm_conv_evap() tendencies to output tendencies and update temporary state variables
     Kokkos::parallel_for(Kokkos::TeamVectorRange(team, nlev_mid), [&] (const int k) {
@@ -538,23 +561,35 @@ void ZMDeepConvection::run_impl (const double dt)
     KT::RangePolicy(0, m_ncol*nlev_mid), KOKKOS_LAMBDA (const int idx) {
     const int i = idx/nlev_mid;
     const int k = idx%nlev_mid;
-    // partition detrained cloud water (dlf) into liquid and ice by temperature
-    // (this method is equivalent to how ZM dlf was applied in CLUBB for EAMv2)
-    Real ice_frac;
-    if      (T_mid(i,k) > ZMF::ZMC::dlf_tk1) ice_frac = 0;
-    else if (T_mid(i,k) < ZMF::ZMC::dlf_tk2) ice_frac = 1;
-    else               ice_frac = (ZMF::ZMC::dlf_tk1 - T_mid(i,k))
-                                 /(ZMF::ZMC::dlf_tk1 - ZMF::ZMC::dlf_tk2);
-    // liq/ice mass detrainment tendencies
-    zm_detr_qc(i,k) = (1 - ice_frac) * Kokkos::max(loc_zm_output_dlf(i,k), 0.0);
-    zm_detr_qi(i,k) = ice_frac       * Kokkos::max(loc_zm_output_dlf(i,k), 0.0);
-    // liq/ice number detrainment tendencies
-    zm_detr_nc(i,k) = zm_detr_qc(i,k) / ( 4.0/3.0*PC::Pi
-                                          * Kokkos::pow(ZMF::ZMC::cld_liq_radius,3.0)
-                                          * ZMF::ZMC::cld_liq_density);
-    zm_detr_ni(i,k) = zm_detr_qi(i,k) / ( 4.0/3.0*PC::Pi
-                                          * Kokkos::pow(ZMF::ZMC::cld_ice_radius,3.0)
-                                          * ZMF::ZMC::cld_ice_density);
+    Real latice_heat = 0; // fusion heat of detrained condensate partitioned into ice
+    if (use_microp) {
+      // zm_microp: the microphysics provides the detrained liquid, ice and snow and their
+      // number concentrations, and the freezing heat is already in the ZM heating
+      // (mirrors EAM clubb_intr.F90 with zm_microp: liq = dlfzm, ice = difzm + dsfzm)
+      zm_detr_qc(i,k) = Kokkos::max(loc_zm_output_dlf(i,k), 0.0);
+      zm_detr_qi(i,k) = Kokkos::max(loc_zm_output_mp_dif(i,k) + loc_zm_output_mp_dsf(i,k), 0.0);
+      zm_detr_nc(i,k) = Kokkos::max(loc_zm_output_mp_dnlf(i,k), 0.0);
+      zm_detr_ni(i,k) = Kokkos::max(loc_zm_output_mp_dnif(i,k) + loc_zm_output_mp_dnsf(i,k), 0.0);
+    } else {
+      // partition detrained cloud water (dlf) into liquid and ice by temperature
+      // (this method is equivalent to how ZM dlf was applied in CLUBB for EAMv2)
+      Real ice_frac;
+      if      (T_mid(i,k) > ZMF::ZMC::dlf_tk1) ice_frac = 0;
+      else if (T_mid(i,k) < ZMF::ZMC::dlf_tk2) ice_frac = 1;
+      else               ice_frac = (ZMF::ZMC::dlf_tk1 - T_mid(i,k))
+                                   /(ZMF::ZMC::dlf_tk1 - ZMF::ZMC::dlf_tk2);
+      // liq/ice mass detrainment tendencies
+      zm_detr_qc(i,k) = (1 - ice_frac) * Kokkos::max(loc_zm_output_dlf(i,k), 0.0);
+      zm_detr_qi(i,k) = ice_frac       * Kokkos::max(loc_zm_output_dlf(i,k), 0.0);
+      // liq/ice number detrainment tendencies
+      zm_detr_nc(i,k) = zm_detr_qc(i,k) / ( 4.0/3.0*PC::Pi
+                                            * Kokkos::pow(ZMF::ZMC::cld_liq_radius,3.0)
+                                            * ZMF::ZMC::cld_liq_density);
+      zm_detr_ni(i,k) = zm_detr_qi(i,k) / ( 4.0/3.0*PC::Pi
+                                            * Kokkos::pow(ZMF::ZMC::cld_ice_radius,3.0)
+                                            * ZMF::ZMC::cld_ice_density);
+      latice_heat = zm_detr_qi(i,k) * PC::LatIce.value / PC::CP.value;
+    }
     // convert dry static energy tendency to temperature tendency
     loc_zm_output_tend_out_t(i,k) = loc_zm_output_tend_out_s(i,k)/PC::CP.value;
 
@@ -569,7 +604,7 @@ void ZMDeepConvection::run_impl (const double dt)
       // latent heat of fusion released when detrained condensate, which is
       // liquid-only in ZM without zm_microp, is partitioned into ice
       // (mirrors EAM: ptend%s = dlf * ice_frac * latice in clubb_intr.F90)
-      T_mid(i,k)   += zm_detr_qi(i,k) * PC::LatIce.value / PC::CP.value * dt;
+      T_mid(i,k)   += latice_heat * dt;
     }
     winds_v(i,0,k) += loc_zm_output_tend_out_u (i,k) * dt;
     winds_v(i,1,k) += loc_zm_output_tend_out_v (i,k) * dt;
@@ -591,6 +626,8 @@ void ZMDeepConvection::run_impl (const double dt)
   const auto& zm_activity    = get_field_out("zm_activity").get_view<Real*>();
   const auto& zm_cldtop_klev = get_field_out("zm_cldtop_klev")   .get_view<Real*>();
   const auto& zm_msemax_klev = get_field_out("zm_msemax_klev")   .get_view<Real*>();
+  const auto& zm_lel_klev    = get_field_out("zm_lel_klev")      .get_view<Real*>();
+  const auto  loc_zm_output_lel_klev = zm_output.lel_klev;
   Kokkos::parallel_for("zm_diag_outputs_2D",m_ncol, KOKKOS_LAMBDA (const int i) {
     zm_prec       (i) = loc_zm_output_prec    (i);
     zm_snow       (i) = loc_zm_output_snow    (i);
@@ -599,6 +636,7 @@ void ZMDeepConvection::run_impl (const double dt)
     zm_activity   (i) = loc_zm_output_activity(i);
     zm_cldtop_klev(i) = loc_zm_output_cldtop_klev(i);
     zm_msemax_klev(i) = loc_zm_output_msemax_klev(i);
+    zm_lel_klev   (i) = loc_zm_output_lel_klev(i);
  });
 
   // 3D mid-level output
@@ -789,6 +827,7 @@ void ZMDeepConvection::init_buffers(const ATMBufferManager &buffer_manager)
   ZMF::uview_1d<Int>* ptrs_1d_intgr[num_1d_intgr]             = { &zm_output.activity,
                                                                   &zm_output.msemax_klev,
                                                                   &zm_output.cldtop_klev,
+                                                                  &zm_output.lel_klev,
                                                                 };
   for (auto& v : ptrs_1d_intgr) {
     *v = ZMF::uview_1d<Int>(i_mem, m_ncol);

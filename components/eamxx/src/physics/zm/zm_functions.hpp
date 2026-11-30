@@ -170,7 +170,17 @@ struct Functions {
       dcape_threshold     = params.get<Real>("dcape_threshold",     ZMC::dcape_threshold);
       // ZM micro parameters
       zm_microp           = params.get<bool>("zm_microp",           false);
-      old_snow            = params.get<bool>("old_snow",            true);
+      // as in EAM (zm_conv_intr.F90), the snow production from the microphysics replaces
+      // the old diagnostic snow treatment in zm_conv_evap when zm_microp is enabled
+      old_snow            = params.get<bool>("old_snow",            !zm_microp);
+      auto_fac            = params.get<Real>("auto_fac",            7.0);
+      accr_fac            = params.get<Real>("accr_fac",            1.5);
+      micro_dcs           = params.get<Real>("micro_dcs",           150.e-6);
+      zm_microp_ccn       = params.get<Real>("zm_microp_ccn",       150.);
+      zm_microp_so4       = params.get<Real>("zm_microp_so4",       5.);
+      zm_microp_dst       = params.get<Real>("zm_microp_dst",       0.02);
+      EKAT_REQUIRE_MSG(!(zm_microp && old_snow),
+        "Error! ZM: zm_microp requires old_snow = false\n");
       // MCSP parameters
       mcsp_enabled        = params.get<bool>("mcsp_enabled",        true);
       mcsp_t_coeff        = params.get<Real>("mcsp_t_coeff",        ZMC::MCSP_t_coeff_default);
@@ -249,6 +259,14 @@ struct Functions {
       // ZM micro parameters
       os << indent << "zm_microp       : " << zm_microp      << "\n";
       os << indent << "old_snow        : " << old_snow       << "\n";
+      if (zm_microp) {
+        os << indent << "auto_fac        : " << auto_fac       << "\n";
+        os << indent << "accr_fac        : " << accr_fac       << "\n";
+        os << indent << "micro_dcs       : " << micro_dcs      << "\n";
+        os << indent << "zm_microp_ccn   : " << zm_microp_ccn  << "\n";
+        os << indent << "zm_microp_so4   : " << zm_microp_so4  << "\n";
+        os << indent << "zm_microp_dst   : " << zm_microp_dst  << "\n";
+      }
       // MCSP parameters
       os << indent << "mcsp_enabled    : " << mcsp_enabled   << "\n";
       os << indent << "mcsp_t_coeff    : " << mcsp_t_coeff   << "\n";
@@ -282,6 +300,13 @@ struct Functions {
     // ZM micro parameters
     bool zm_microp;         // switch for convective microphysics
     bool old_snow;          // switch to calculate snow prod in zm_conv_evap() (old treatment before zm_microp was implemented)
+    Real auto_fac;          // zm_microp droplet-rain autoconversion enhancement factor
+    Real accr_fac;          // zm_microp droplet-rain accretion enhancement factor
+    Real micro_dcs;         // zm_microp autoconversion size threshold for cloud ice to snow [m]
+    // zm_microp prescribed aerosol (EAMxx has no modal aerosol state for ZM)
+    Real zm_microp_ccn;     // activated droplet number, replaces actdrop_mam_calc [#/cm3]
+    Real zm_microp_so4;     // sulfate number (aitken, D>0.1um) for ice nucleation [#/cm3]
+    Real zm_microp_dst;     // dust number (coarse) for ice nucleation and contact freezing [#/cm3]
     // MCSP parameters
     bool mcsp_enabled;      // flag for mesoscale coherent structure parameterization (MSCP)
     Real mcsp_t_coeff;      // MCSP coefficient for temperature tendencies
@@ -295,6 +320,21 @@ struct Functions {
   };
 
   // -----------------------------------------------------------------------------------------------
+
+  // Per-column views for the ZM convective microphysics (zm_microp only)
+  struct ZmMicropCol {
+    uview_2d<Real> ws;    // zm_mphy work arrays (zm_mphy_num_work, pver+2)
+    uview_1d<Real> frz;   // freezing rate of updraft condensate
+    uview_1d<Real> sprd;  // snow/graupel production rate
+    uview_1d<Real> qcde;  // cloud liquid for detrainment              [kg/kg]
+    uview_1d<Real> qide;  // cloud ice for detrainment                 [kg/kg]
+    uview_1d<Real> qsde;  // snow for detrainment                      [kg/kg]
+    uview_1d<Real> ncde;  // cloud liquid number for detrainment       [1/kg]
+    uview_1d<Real> nide;  // cloud ice number for detrainment          [1/kg]
+    uview_1d<Real> nsde;  // snow number for detrainment               [1/kg]
+    uview_1d<Real> qice;  // updraft cloud ice                         [kg/kg]
+    Real time_step = 0;   // model time step                           [s]
+  };
 
   struct ZmInputState {
     ZmInputState() = default;
@@ -412,7 +452,7 @@ struct Functions {
     ZmOutputTend() = default;
 
     // variable counters for device-side only
-    static constexpr int num_1d_intgr =  3; // number of 1D integer views
+    static constexpr int num_1d_intgr =  4; // number of 1D integer views
     static constexpr int num_1d_scalr =  6; // number of 1D scalar views
     static constexpr int num_2d_midlv = 22; // number of 2D mid-point views
     static constexpr int num_2d_intfc =  5; // number of 2D interface views
@@ -446,6 +486,14 @@ struct Functions {
     // variables only needed for calling the C++ version of ZM
     uview_1d<Int>    msemax_klev;    // level indices of max MSE
     uview_1d<Int>    cldtop_klev;    // top level index of convection
+    uview_1d<Int>    lel_klev;       // CAPE parcel level of neutral buoyancy index (diagnostic)
+    // zm_microp outputs (allocated only when zm_microp is enabled, not part of the buffer)
+    view_2d<Real>    mp_sprd;        // snow/graupel production rate            [kg/kg/s]
+    view_2d<Real>    mp_dif;         // detrainment of cloud ice                [kg/kg/s]
+    view_2d<Real>    mp_dsf;         // detrainment of snow                     [kg/kg/s]
+    view_2d<Real>    mp_dnlf;        // detrainment of cloud liquid number      [1/kg/s]
+    view_2d<Real>    mp_dnif;        // detrainment of cloud ice number         [1/kg/s]
+    view_2d<Real>    mp_dnsf;        // detrainment of snow number              [1/kg/s]
     Int              ktm = 0;        // highest cloud-top level index over active columns
     Int              kbm = 0;        // highest cloud-base level index over active columns
     uview_1d<Scalar> dcape;          // CAPE generated by dycor (dCAPE)         [J/kg/s]
@@ -837,7 +885,15 @@ struct Functions {
     const uview_2d<Real>& rprd, // rain production rate                    [kg/kg/s][ncol,pver]
     const uview_2d<Real>& dlf, // detrainment rate of cloud liquid water  [kg/kg/s][ncol,pver]
     Int& ktm, // highest cloud-top level index over active columns
-    Int& kbm); // highest cloud-base level index over active columns
+    Int& kbm, // highest cloud-base level index over active columns
+    // Optional outputs
+    const uview_1d<Int>&  lel_out  = uview_1d<Int>(),  // CAPE parcel level of neutral buoyancy index [ncol]
+    const uview_2d<Real>& sprd_out = uview_2d<Real>(), // zm_microp: snow production rate  [kg/kg/s][ncol,pver]
+    const uview_2d<Real>& dif_out  = uview_2d<Real>(), // zm_microp: detrained cloud ice   [kg/kg/s][ncol,pver]
+    const uview_2d<Real>& dsf_out  = uview_2d<Real>(), // zm_microp: detrained snow        [kg/kg/s][ncol,pver]
+    const uview_2d<Real>& dnlf_out = uview_2d<Real>(), // zm_microp: detrained liq number  [1/kg/s] [ncol,pver]
+    const uview_2d<Real>& dnif_out = uview_2d<Real>(), // zm_microp: detrained ice number  [1/kg/s] [ncol,pver]
+    const uview_2d<Real>& dnsf_out = uview_2d<Real>()); // zm_microp: detrained snow number [1/kg/s] [ncol,pver]
 
   KOKKOS_FUNCTION
   static void zm_conv_evap(
@@ -866,7 +922,9 @@ struct Functions {
     const uview_1d<Real>& ntprprd, // net precip production in layer          [kg/kg/s]
     const uview_1d<Real>& ntsnprd, // net snow production in layer            [kg/kg/s]
     const uview_1d<Real>& flxprec, // Convective flux of prec at interfaces   [kg/m2/s]
-    const uview_1d<Real>& flxsnow); // Convective flux of snow at interfaces   [kg/m2/s]);
+    const uview_1d<Real>& flxsnow, // Convective flux of snow at interfaces   [kg/m2/s]);
+    // Optional input (zm_microp)
+    const uview_1d<const Real>& prdsnow = uview_1d<const Real>()); // snow production [kg/kg/s]
 
   KOKKOS_FUNCTION
   static void zm_calc_fractional_entrainment(
@@ -971,7 +1029,9 @@ struct Functions {
     const uview_1d<Real>& cu, // condensation rate
     const uview_1d<Real>& evp, // evaporation rate
     const uview_1d<Real>& pflx, // precipitation flux thru layer
-    const uview_1d<Real>& rprd); // rate of production of precip at that layer
+    const uview_1d<Real>& rprd, // rate of production of precip at that layer
+    // Optional (zm_microp only)
+    const ZmMicropCol& mp = ZmMicropCol());
 
   KOKKOS_FUNCTION
   static void zm_closure(
@@ -1042,7 +1102,14 @@ struct Functions {
     // Outputs
     const uview_1d<Real>& dsdt, // output tendency for dry static energy
     const uview_1d<Real>& dqdt, // output tendency for specific humidity
-    const uview_1d<Real>& dl); // output tendency for cloud liquid water
+    const uview_1d<Real>& dl, // output tendency for cloud liquid water
+    // Optional (zm_microp only)
+    const ZmMicropCol& mp = ZmMicropCol(),
+    const uview_1d<Real>& dif  = uview_1d<Real>(), // detrainment of cloud ice
+    const uview_1d<Real>& dsf  = uview_1d<Real>(), // detrainment of snow
+    const uview_1d<Real>& dnlf = uview_1d<Real>(), // detrainment of cloud liquid number
+    const uview_1d<Real>& dnif = uview_1d<Real>(), // detrainment of cloud ice number
+    const uview_1d<Real>& dnsf = uview_1d<Real>()); // detrainment of snow number
 
   //
   // --------- Members ---------
@@ -1053,6 +1120,7 @@ struct Functions {
   // inline functions were moved to an impl, so include them here
   //
   #include "impl/zm_inline_functions.hpp"
+  #include "impl/zm_microphysics_inline.hpp"
 
 }; // struct Functions
 

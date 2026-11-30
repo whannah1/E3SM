@@ -66,7 +66,14 @@ void Functions<S,D>::zm_conv_main(
   const uview_2d<Real>& rprd,
   const uview_2d<Real>& dlf,
   Int& ktm,
-  Int& kbm)
+  Int& kbm,
+  const uview_1d<Int>&  lel_out,
+  const uview_2d<Real>& sprd_out,
+  const uview_2d<Real>& dif_out,
+  const uview_2d<Real>& dsf_out,
+  const uview_2d<Real>& dnlf_out,
+  const uview_2d<Real>& dnif_out,
+  const uview_2d<Real>& dnsf_out)
 {
   //----------------------------------------------------------------------------
   // Purpose: Main driver for Zhang-McFarlane convection scheme
@@ -134,7 +141,46 @@ void Functions<S,D>::zm_conv_main(
   // Workspace for sub-functions (max 20 arrays for zm_cloud_properties + entrainment)
   const auto policy = ekat::TeamPolicyFactory<ExeSpace>::get_default_team_policy(ncol, pver);
   WorkspaceManager wsm(pverp, 20, policy);
+
+  // ZM convective microphysics (zm_microp) arrays
+  const bool use_microp = runtime_opt.zm_microp;
+  const Int ncol_mp = use_microp ? ncol : 0;
+  view_3d<Real> mp_ws ("mp_ws", ncol_mp, zm_mphy_num_work, pver+2);
+  view_2d<Real>
+    mp_frz ("mp_frz",  ncol_mp, pver),
+    mp_sprd("mp_sprd", ncol_mp, pver),
+    mp_qcde("mp_qcde", ncol_mp, pver),
+    mp_qide("mp_qide", ncol_mp, pver),
+    mp_qsde("mp_qsde", ncol_mp, pver),
+    mp_ncde("mp_ncde", ncol_mp, pver),
+    mp_nide("mp_nide", ncol_mp, pver),
+    mp_nsde("mp_nsde", ncol_mp, pver),
+    mp_qice("mp_qice", ncol_mp, pver),
+    mp_dif ("mp_dif",  ncol_mp, pver),
+    mp_dsf ("mp_dsf",  ncol_mp, pver),
+    mp_dnlf("mp_dnlf", ncol_mp, pver),
+    mp_dnif("mp_dnif", ncol_mp, pver),
+    mp_dnsf("mp_dnsf", ncol_mp, pver);
   stop_timer("EAMxx::zm::main::allocation");
+
+  // per-column zm_microp views (empty when zm_microp is disabled)
+  auto get_mp_col = [=] KOKKOS_FUNCTION (const Int i) {
+    ZmMicropCol mp;
+    if (use_microp) {
+      mp.ws   = ekat::subview(mp_ws,   i);
+      mp.frz  = ekat::subview(mp_frz,  i);
+      mp.sprd = ekat::subview(mp_sprd, i);
+      mp.qcde = ekat::subview(mp_qcde, i);
+      mp.qide = ekat::subview(mp_qide, i);
+      mp.qsde = ekat::subview(mp_qsde, i);
+      mp.ncde = ekat::subview(mp_ncde, i);
+      mp.nide = ekat::subview(mp_nide, i);
+      mp.nsde = ekat::subview(mp_nsde, i);
+      mp.qice = ekat::subview(mp_qice, i);
+      mp.time_step = time_step;
+    }
+    return mp;
+  };
 
   //============================================================================
   // Kernel 1: Initialize outputs/scalars, convert pressures, find PBL top,
@@ -378,7 +424,8 @@ void Functions<S,D>::zm_conv_main(
                         ekat::subview(ql, i), ekat::subview(s_dnd, i),
                         ekat::subview(q_dnd, i), ekat::subview(qst, i),
                         ekat::subview(cu, i), ekat::subview(evp, i),
-                        ekat::subview(pflx, i), ekat::subview(rprd, i));
+                        ekat::subview(pflx, i), ekat::subview(rprd, i),
+                        get_mp_col(i));
   });
   Kokkos::fence();
 
@@ -396,6 +443,10 @@ void Functions<S,D>::zm_conv_main(
       cu(i,k)      = cu(i,k)      * dz / p_del(i,k);
       rprd(i,k)    = rprd(i,k)    * dz / p_del(i,k);
       evp(i,k)     = evp(i,k)     * dz / p_del(i,k);
+      if (use_microp) {
+        mp_frz (i,k) = mp_frz (i,k) * dz / p_del(i,k);
+        mp_sprd(i,k) = mp_sprd(i,k) * dz / p_del(i,k);
+      }
     });
   });
   Kokkos::fence();
@@ -464,6 +515,16 @@ void Functions<S,D>::zm_conv_main(
     });
     team.team_barrier();
 
+    // zero out microphysics data for inactive columns
+    if (use_microp && cld_base_mass_flux(i) == 0) {
+      Kokkos::parallel_for(Kokkos::TeamVectorRange(team, pver), [&](const Int k) {
+        mp_frz(i,k) = 0; mp_sprd(i,k) = 0; mp_qcde(i,k) = 0; mp_qide(i,k) = 0;
+        mp_qsde(i,k) = 0; mp_ncde(i,k) = 0; mp_nide(i,k) = 0; mp_nsde(i,k) = 0;
+        mp_qice(i,k) = 0;
+      });
+      team.team_barrier();
+    }
+
     // Scale all flux arrays by cloud base mass flux
     Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg + 1, pver), [&](const Int k) {
       mflx_up(i,k)  *= cld_base_mass_flux(i);
@@ -476,6 +537,11 @@ void Functions<S,D>::zm_conv_main(
       cu(i,k)       *= cld_base_mass_flux(i);
       evp(i,k)      *= cld_base_mass_flux(i);
       pflx(i,k+1)   *= cld_base_mass_flux(i) * ZMC::mb_to_pa / gravit;
+      if (use_microp) {
+        mp_sprd(i,k) *= cld_base_mass_flux(i);
+        mp_frz (i,k) *= cld_base_mass_flux(i);
+        if (cld_base_mass_flux(i) == 0) ql(i,k) = 0;
+      }
     });
   });
   Kokkos::fence();
@@ -519,9 +585,109 @@ void Functions<S,D>::zm_conv_main(
                         ekat::subview(ql, i), ekat::subview(evp, i),
                         ekat::subview(cu, i),
                         ekat::subview(dsdt, i), ekat::subview(dqdt, i),
-                        ekat::subview(dl, i));
+                        ekat::subview(dl, i),
+                        get_mp_col(i),
+                        use_microp ? ekat::subview(mp_dif,  i) : uview_1d<Real>(),
+                        use_microp ? ekat::subview(mp_dsf,  i) : uview_1d<Real>(),
+                        use_microp ? ekat::subview(mp_dnlf, i) : uview_1d<Real>(),
+                        use_microp ? ekat::subview(mp_dnif, i) : uview_1d<Real>(),
+                        use_microp ? ekat::subview(mp_dnsf, i) : uview_1d<Real>());
   });
   Kokkos::fence();
+
+  //============================================================================
+  // Kernel 9b: zm_microp conservation check and adjustment to avoid negative
+  //            water vapor (EAM zm_microphysics_adjust) - serial per column
+  //============================================================================
+  if (use_microp) {
+    Kokkos::parallel_for("zm_conv_main_microp_adjust", policy, KOKKOS_LAMBDA(const MemberType& team) {
+      const Int i = team.league_rank();
+      if (!active(i)) return;
+      Kokkos::single(Kokkos::PerTeam(team), [&]() {
+        constexpr Real latvap = PC::LatVap.value;
+        constexpr Real latice = PC::LatIce.value;
+        const Int jt = cldtop_klev(i);
+        for (Int k = msg; k < pver; ++k) {
+          if (dqdt(i,k)*time_step + q_mid(i,k) < 0) {
+            Real negadq = dqdt(i,k) + q_mid(i,k)/time_step;
+            dqdt(i,k) = dqdt(i,k) - negadq;
+            // First evaporate precipitation from k layer to cloud top assuming that the
+            // precipitation above will fall down and evaporate at k layer
+            for (Int kk = k; kk >= jt; --kk) {
+              if (negadq < 0) {
+                const Real dpr = p_del(i,k)/p_del(i,kk);
+                if (rprd(i,kk) > -negadq*dpr) {
+                  // precipitation is enough
+                  dsdt(i,k) = dsdt(i,k) + negadq*latvap/cpair;
+                  if (rprd(i,kk) > mp_sprd(i,kk)) {
+                    // if there is rain, evaporate it first
+                    if (rprd(i,kk) - mp_sprd(i,kk) < -negadq*dpr) {
+                      // if rain is not enough, evaporate snow and graupel
+                      dsdt(i,k) = dsdt(i,k) + (negadq + (rprd(i,kk)-mp_sprd(i,kk))*p_del(i,kk)/p_del(i,k))*latice/cpair;
+                      mp_sprd(i,kk) = negadq*dpr + rprd(i,kk);
+                    }
+                  } else {
+                    // if there is not rain, evaporate snow and graupel
+                    mp_sprd(i,kk) = mp_sprd(i,kk) + negadq*dpr;
+                    dsdt(i,k) = dsdt(i,k) + negadq*latice/cpair;
+                  }
+                  rprd(i,kk) = rprd(i,kk) + negadq*dpr;
+                  negadq = 0;
+                } else {
+                  // precipitation is not enough. calculate the residue and evaporate next layer
+                  negadq = rprd(i,kk)*p_del(i,kk)/p_del(i,k) + negadq;
+                  dsdt(i,k) = dsdt(i,k) - rprd(i,kk)   *latvap/cpair*p_del(i,kk)/p_del(i,k);
+                  dsdt(i,k) = dsdt(i,k) - mp_sprd(i,kk)*latice/cpair*p_del(i,kk)/p_del(i,k);
+                  mp_sprd(i,kk) = 0;
+                  rprd(i,kk) = 0;
+                }
+                if (negadq < 0) {
+                  if (dl(i,kk) > -negadq*dpr) {
+                    // first evaporate (detrained) cloud liquid water
+                    dsdt(i,k) = dsdt(i,k) + negadq*latvap/cpair;
+                    mp_dnlf(i,kk) = mp_dnlf(i,kk)*(1 + negadq*dpr/dl(i,kk));
+                    dl(i,kk) = dl(i,kk) + negadq*dpr;
+                    negadq = 0;
+                  } else {
+                    // then evaporate the detrained cloud ice
+                    negadq = negadq + dl(i,kk)*p_del(i,kk)/p_del(i,k);
+                    dsdt(i,k) = dsdt(i,k) - dl(i,kk)*p_del(i,kk)/p_del(i,k)*latvap/cpair;
+                    dl(i,kk) = 0;
+                    mp_dnlf(i,kk) = 0;
+                    if (mp_dif(i,kk) > -negadq*dpr) {
+                      dsdt(i,k) = dsdt(i,k) + negadq*(latvap+latice)/cpair;
+                      mp_dnif(i,kk) = mp_dnif(i,kk)*(1 + negadq*dpr/mp_dif(i,kk));
+                      mp_dif(i,kk)  = mp_dif(i,kk) + negadq*dpr;
+                      negadq = 0;
+                    } else {
+                      // then evaporate the detrained snow
+                      negadq = negadq + mp_dif(i,kk)*p_del(i,kk)/p_del(i,k);
+                      dsdt(i,k) = dsdt(i,k) - mp_dif(i,kk)*p_del(i,kk)/p_del(i,k)*(latvap+latice)/cpair;
+                      mp_dif(i,kk) = 0;
+                      mp_dnif(i,kk) = 0;
+                      if (mp_dsf(i,kk) > -negadq*dpr) {
+                        dsdt(i,k) = dsdt(i,k) + negadq*(latvap+latice)/cpair;
+                        mp_dnsf(i,kk) = mp_dnsf(i,kk)*(1 + negadq*dpr/mp_dsf(i,kk));
+                        mp_dsf(i,kk)  = mp_dsf(i,kk) + negadq*dpr;
+                        negadq = 0;
+                      } else {
+                        negadq = negadq + mp_dsf(i,kk)*p_del(i,kk)/p_del(i,k);
+                        dsdt(i,k) = dsdt(i,k) - mp_dsf(i,kk)*p_del(i,kk)/p_del(i,k)*(latvap+latice)/cpair;
+                        mp_dsf(i,kk) = 0;
+                        mp_dnsf(i,kk) = 0;
+                      }
+                    }
+                  }
+                } // negadq < 0
+              } // negadq < 0
+            } // kk
+            if (negadq < 0) dqdt(i,k) = dqdt(i,k) - negadq;
+          }
+        } // k
+      });
+    });
+    Kokkos::fence();
+  }
 
   //============================================================================
   // Kernel 10: Scatter results, compute precipitation and reserved liquid
@@ -539,14 +705,25 @@ void Functions<S,D>::zm_conv_main(
       heat(i,k)  = dsdt(i,k) * cpair;
       dlf(i,k)   = dl(i,k);
     });
+    if (use_microp) {
+      Kokkos::parallel_for(Kokkos::TeamVectorRange(team, pver), [&](const Int k) {
+        if (sprd_out.size() > 0) sprd_out(i,k) = mp_sprd(i,k);
+        if (dif_out.size()  > 0) dif_out (i,k) = mp_dif (i,k);
+        if (dsf_out.size()  > 0) dsf_out (i,k) = mp_dsf (i,k);
+        if (dnlf_out.size() > 0) dnlf_out(i,k) = mp_dnlf(i,k);
+        if (dnif_out.size() > 0) dnif_out(i,k) = mp_dnif(i,k);
+        if (dnsf_out.size() > 0) dnsf_out(i,k) = mp_dnsf(i,k);
+      });
+    }
     team.team_barrier();
 
     // Precipitation: integrate change in water vapor minus detrained cloud water
     Real prec_sum = 0;
     Kokkos::parallel_reduce(Kokkos::TeamVectorRange(team, msg + 1, pver),
       [&](const Int k, Real& local_sum) {
+        const Real dtot = use_microp ? dlf(i,k) + mp_dif(i,k) + mp_dsf(i,k) : dlf(i,k);
         const Real local = p_del_in(i,k) * (q_mid(i,k) - q_mid_in(i,k))
-                         + p_del_in(i,k) * dlf(i,k) * time_step;
+                         + p_del_in(i,k) * dtot * time_step;
         local_sum -= local;
       }, prec_sum);
     team.team_barrier();
@@ -559,13 +736,35 @@ void Functions<S,D>::zm_conv_main(
     Real rliq_sum = 0;
     Kokkos::parallel_reduce(Kokkos::TeamVectorRange(team, pver),
       [&](const Int k, Real& local_sum) {
-        local_sum += dlf(i,k) * p_del_in(i,k) / gravit;
+        const Real dtot = use_microp ? dlf(i,k) + mp_dif(i,k) + mp_dsf(i,k) : dlf(i,k);
+        local_sum += dtot * p_del_in(i,k) / gravit;
       }, rliq_sum);
     team.team_barrier();
     Kokkos::single(Kokkos::PerTeam(team), [&]() {
       rliq(i) = rliq_sum / 1000;
     });
   });
+  Kokkos::fence();
+
+  // optional outputs for inactive columns and the CAPE parcel LEL
+  if (lel_out.size() > 0) {
+    Kokkos::parallel_for("zm_conv_main_lel_out", RangePolicy(0, ncol),
+      KOKKOS_LAMBDA(const Int i) { lel_out(i) = lel(i); });
+  }
+  if (use_microp) {
+    Kokkos::parallel_for("zm_conv_main_microp_out_inactive", RangePolicy(0, ncol*pver),
+      KOKKOS_LAMBDA(const Int idx) {
+        const Int i = idx / pver;
+        const Int k = idx % pver;
+        if (active(i)) return;
+        if (sprd_out.size() > 0) sprd_out(i,k) = 0;
+        if (dif_out.size()  > 0) dif_out (i,k) = 0;
+        if (dsf_out.size()  > 0) dsf_out (i,k) = 0;
+        if (dnlf_out.size() > 0) dnlf_out(i,k) = 0;
+        if (dnif_out.size() > 0) dnif_out(i,k) = 0;
+        if (dnsf_out.size() > 0) dnsf_out(i,k) = 0;
+      });
+  }
   Kokkos::fence();
 }
 

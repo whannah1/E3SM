@@ -307,6 +307,14 @@ be lost if SCREAM_HACK_XML is not enabled.
       <cape_threshold     type="real"    doc="ZM CAPE threshold [J/kg](traditionally zero
                                               w/ trig_dcape, or 70 otherwise)"           >0.</cape_threshold>
       <dcape_threshold    type="real"    doc="ZM DCAPE threshold [J/kg/s]"               >0.</dcape_threshold>
+      <!-- ZM convective microphysics (port of EAM zm_microp) -->
+      <zm_microp          type="logical" doc="ZM flag to enable convective microphysics (Song and Zhang 2011)">false</zm_microp>
+      <auto_fac           type="real"    doc="ZM microp droplet-rain autoconversion enhancement factor">7.0</auto_fac>
+      <accr_fac           type="real"    doc="ZM microp droplet-rain accretion enhancement factor">1.5</accr_fac>
+      <micro_dcs          type="real"    doc="ZM microp autoconversion size threshold for cloud ice to snow [m]">150.E-6</micro_dcs>
+      <zm_microp_ccn      type="real"    doc="ZM microp prescribed activated droplet number [#/cm3] (replaces modal aerosol activation)">150.</zm_microp_ccn>
+      <zm_microp_so4      type="real"    doc="ZM microp prescribed sulfate number for ice nucleation [#/cm3]">5.</zm_microp_so4>
+      <zm_microp_dst      type="real"    doc="ZM microp prescribed dust number for ice nucleation and contact freezing [#/cm3]">0.02</zm_microp_dst>
       <!-- MCSP -->
       <mcsp_enabled        type="logical" doc="ZM flag to enable MCSP in ZM"    >true</mcsp_enabled>
       <mcsp_t_coeff        type="real"    doc="MCSP temperature coefficient"    >0.3</mcsp_t_coeff>

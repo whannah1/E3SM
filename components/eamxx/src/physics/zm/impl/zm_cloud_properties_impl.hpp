@@ -2,6 +2,7 @@
 #define ZM_ZM_CLOUD_PROPERTIES_IMPL_HPP
 
 #include "zm_functions.hpp" // for ETI only but harmless for GPU
+#include <ekat_subview_utils.hpp>
 
 namespace scream {
 namespace zm {
@@ -53,7 +54,8 @@ void Functions<S,D>::zm_cloud_properties(
   const uview_1d<Real>& cu, // condensation rate
   const uview_1d<Real>& evp, // evaporation rate
   const uview_1d<Real>& pflx, // precipitation flux thru layer (pverp-sized)
-  const uview_1d<Real>& rprd) // rate of production of precip at that layer
+  const uview_1d<Real>& rprd, // rate of production of precip at that layer
+  const ZmMicropCol& mp) // zm_microp column arrays (zm_microp only)
 {
   // Physics constants (local aliases for readability)
   const Real latvap = PC::LatVap.value;
@@ -61,6 +63,8 @@ void Functions<S,D>::zm_cloud_properties(
   const Real grav   = PC::gravit.value;
   const Real epsilo = PC::ep_2.value;
   const Real rdair  = PC::Rair.value;
+  const Real latice = PC::LatIce.value;
+  const bool use_microp = runtime_opt.zm_microp;
 
   // Minimum updraft mass flux below which the layer is considered inactive
   // If updraft MSE undershoots saturated MSE by more than this, cloud top is 1 level up
@@ -223,222 +227,407 @@ void Functions<S,D>::zm_cloud_properties(
                                   h_env_min, lambda, lambda_max);
   team.team_barrier();
 
-  // =========================================================================
-  // ITERATION (itnum = 1 in Fortran: no outer loop needed)
-  // =========================================================================
+  if (!use_microp) {
+    // =========================================================================
+    // ITERATION (itnum = 1 in Fortran: no outer loop needed)
+    // =========================================================================
 
-  // 6a. Zero condensation and liquid water arrays (each k independent)
-  Kokkos::parallel_for(Kokkos::TeamVectorRange(team, pver), [&] (const Int& k) {
-    cu(k) = 0;
-    ql(k) = 0;
-  });
-  team.team_barrier();
+    // 6a. Zero condensation and liquid water arrays (each k independent)
+    Kokkos::parallel_for(Kokkos::TeamVectorRange(team, pver), [&] (const Int& k) {
+      cu(k) = 0;
+      ql(k) = 0;
+    });
+    team.team_barrier();
 
-  // =========================================================================
-  // 6b. Compute updraft mass flux profile from cloud base upward
-  //     (serial: entr_up(k) depends on mflx_up(k+1) from previous iteration)
-  // =========================================================================
-  Kokkos::single(Kokkos::PerTeam(team), [&] () {
-    if (lambda_max > 0) {
-      // Cloud base: unit mass flux, all entrainment
-      mflx_up(jb) = 1;
-      entr_up(jb) = mflx_up(jb) / dz(jb);
+    // =========================================================================
+    // 6b. Compute updraft mass flux profile from cloud base upward
+    //     (serial: entr_up(k) depends on mflx_up(k+1) from previous iteration)
+    // =========================================================================
+    Kokkos::single(Kokkos::PerTeam(team), [&] () {
+      if (lambda_max > 0) {
+        // Cloud base: unit mass flux, all entrainment
+        mflx_up(jb) = 1;
+        entr_up(jb) = mflx_up(jb) / dz(jb);
 
-      // Integrate upward using the fractional entrainment lambda profile
-      for (Int k = pver - 1; k >= msg; --k) {
-        if (k >= cldtop_klev && k < jb) {
-          // Height above cloud base interface
-          const Real zuef = z_int(k) - z_int(jb);
-          // Mass flux at top of layer (interface between k and k+1)
-          const Real rmue  = (1/lambda_max) * (std::exp(lambda(k+1)*zuef) - 1) / zuef;
-          // Mass flux at bottom of layer
-          mflx_up(k) = (1/lambda_max) * (std::exp(lambda(k)*zuef) - 1) / zuef;
-          entr_up(k) = (rmue - mflx_up(k+1)) / dz(k);
-          detr_up(k) = (rmue - mflx_up(k))   / dz(k);
+        // Integrate upward using the fractional entrainment lambda profile
+        for (Int k = pver - 1; k >= msg; --k) {
+          if (k >= cldtop_klev && k < jb) {
+            // Height above cloud base interface
+            const Real zuef = z_int(k) - z_int(jb);
+            // Mass flux at top of layer (interface between k and k+1)
+            const Real rmue  = (1/lambda_max) * (std::exp(lambda(k+1)*zuef) - 1) / zuef;
+            // Mass flux at bottom of layer
+            mflx_up(k) = (1/lambda_max) * (std::exp(lambda(k)*zuef) - 1) / zuef;
+            entr_up(k) = (rmue - mflx_up(k+1)) / dz(k);
+            detr_up(k) = (rmue - mflx_up(k))   / dz(k);
+          }
         }
       }
-    }
-  });
-  team.team_barrier();
+    });
+    team.team_barrier();
 
-  // =========================================================================
-  // 6c. Update updraft MSE profile from cloud base upward
-  //     (serial: h_upd(k) depends on h_upd(k+1) from previous iteration)
-  // =========================================================================
-  khighest = lel;
-  klowest  = jb;
-  Kokkos::single(Kokkos::PerTeam(team), [&] () {
-    for (Int k = klowest - 1; k >= khighest; --k) {
-      if (k <= jb - 1 && k >= lel && lambda_max > 0) {
-        if (mflx_up(k) < ZMC::mu_min) {
-          // Below threshold: detrain all upward flux, reset to environment
-          h_upd(k)   = h_env(k);
+    // =========================================================================
+    // 6c. Update updraft MSE profile from cloud base upward
+    //     (serial: h_upd(k) depends on h_upd(k+1) from previous iteration)
+    // =========================================================================
+    khighest = lel;
+    klowest  = jb;
+    Kokkos::single(Kokkos::PerTeam(team), [&] () {
+      for (Int k = klowest - 1; k >= khighest; --k) {
+        if (k <= jb - 1 && k >= lel && lambda_max > 0) {
+          if (mflx_up(k) < ZMC::mu_min) {
+            // Below threshold: detrain all upward flux, reset to environment
+            h_upd(k)   = h_env(k);
+            mflx_up(k) = 0;
+            entr_up(k) = 0;
+            detr_up(k) = mflx_up(k+1) / dz(k);
+          } else {
+            // MSE budget: updraft MSE is flux-weighted mix of below and environment
+            h_upd(k) = mflx_up(k+1)/mflx_up(k) * h_upd(k+1)
+                     + dz(k)/mflx_up(k) * (entr_up(k)*h_env(k) - detr_up(k)*h_env_sat(k));
+          }
+        }
+      }
+    });
+    team.team_barrier();
+
+    // =========================================================================
+    // 6d. Accumulate freezing contribution for cloud top determination
+    //     (tmp_frz currently zero; parallel reduce for future microphysics)
+    // =========================================================================
+    Kokkos::parallel_reduce(Kokkos::TeamVectorRange(team, pver),
+                             [&] (const Int& k, Real& val) {
+                               val += tmp_frz(k) * dz(k);
+                             }, tot_frz);
+    team.team_barrier();
+
+    // =========================================================================
+    // 6e. Determine cloud top by comparing updraft and saturated env MSE
+    //     (serial: doit flag creates sequential dependency)
+    // =========================================================================
+    Kokkos::single(Kokkos::PerTeam(team), [&] () {
+      bool doit = true;
+      for (Int k = klowest - 2; k >= khighest - 1; --k) {
+        if (doit && k <= jb - 2 && k >= lel - 1) {
+          if (h_upd(k) <= hsthat(k) && h_upd(k+1) > hsthat(k+1)
+              && mflx_up(k) >= ZMC::mu_min) {
+            // Updraft MSE crosses saturation MSE from above: this is the cloud top
+            if (h_upd(k) - hsthat(k) < ZMC::hu_diff_min) {
+              cldtop_klev = k + 1;  // Large undershoot: cloud top is one level higher
+            } else {
+              cldtop_klev = k;
+            }
+            doit = false;
+          } else if ((h_upd(k) > h_upd(jb) && tot_frz <= 0)
+                     || mflx_up(k) < ZMC::mu_min) {
+            // Neutral or negative buoyancy, or sub-threshold mass flux
+            cldtop_klev   = k + 1;
+            doit = false;
+          }
+        }
+      }
+    });
+    team.team_barrier();
+
+    // =========================================================================
+    // 6f. Zero mass fluxes at and above updated cloud top (each k independent)
+    // =========================================================================
+    Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg, pver), [&] (const Int& k) {
+      if (lambda_max > 0) {
+        // Zero all updraft quantities at and above cloud top
+        if (k >= lel && k <= cldtop_klev) {
           mflx_up(k) = 0;
           entr_up(k) = 0;
+          detr_up(k) = 0;
+          h_upd(k)   = h_env(k);
+        }
+        // At the cloud top level: non-zero detrainment to conserve mass
+        if (k == cldtop_klev) {
           detr_up(k) = mflx_up(k+1) / dz(k);
-        } else {
-          // MSE budget: updraft MSE is flux-weighted mix of below and environment
-          h_upd(k) = mflx_up(k+1)/mflx_up(k) * h_upd(k+1)
-                   + dz(k)/mflx_up(k) * (entr_up(k)*h_env(k) - detr_up(k)*h_env_sat(k));
+          entr_up(k) = 0;
+          mflx_up(k) = 0;
         }
       }
-    }
-  });
-  team.team_barrier();
+    });
+    team.team_barrier();
 
-  // =========================================================================
-  // 6d. Accumulate freezing contribution for cloud top determination
-  //     (tmp_frz currently zero; parallel reduce for future microphysics)
-  // =========================================================================
-  Kokkos::parallel_reduce(Kokkos::TeamVectorRange(team, pver),
-                           [&] (const Int& k, Real& val) {
-                             val += tmp_frz(k) * dz(k);
-                           }, tot_frz);
-  team.team_barrier();
+    // =========================================================================
+    // 6g. LCL determination: compute s_upd, q_upd from cloud base upward and
+    //     find the level where the updraft first reaches saturation
+    //     (serial: done flag and upward mass-balance chain)
+    // =========================================================================
+    Kokkos::single(Kokkos::PerTeam(team), [&] () {
+      bool done = false;
+      for (Int k = pver - 1; k >= msg + 1; --k) {
+        // Initialize s_upd, q_upd at cloud base from h_upd
+        if (k == jb && lambda_max > 0) {
+          q_upd(k) = q_mid(jb);
+          s_upd(k) = (h_upd(k) - latvap * q_upd(k)) / cpair;
+        }
+        // Compute updraft thermodynamics above cloud base up to cloud top
+        if (!done && k > cldtop_klev && k < jb && lambda_max > 0) {
+          s_upd(k) = mflx_up(k+1)/mflx_up(k) * s_upd(k+1)
+                   + dz(k)/mflx_up(k) * (entr_up(k) - detr_up(k)) * s_mid(k);
+          q_upd(k) = mflx_up(k+1)/mflx_up(k) * q_upd(k+1)
+                   + dz(k)/mflx_up(k) * (entr_up(k)*q_mid(k) - detr_up(k)*qst(k));
 
-  // =========================================================================
-  // 6e. Determine cloud top by comparing updraft and saturated env MSE
-  //     (serial: doit flag creates sequential dependency)
-  // =========================================================================
-  Kokkos::single(Kokkos::PerTeam(team), [&] () {
-    bool doit = true;
-    for (Int k = klowest - 2; k >= khighest - 1; --k) {
-      if (doit && k <= jb - 2 && k >= lel - 1) {
-        if (h_upd(k) <= hsthat(k) && h_upd(k+1) > hsthat(k+1)
-            && mflx_up(k) >= ZMC::mu_min) {
-          // Updraft MSE crosses saturation MSE from above: this is the cloud top
-          if (h_upd(k) - hsthat(k) < ZMC::hu_diff_min) {
-            cldtop_klev = k + 1;  // Large undershoot: cloud top is one level higher
-          } else {
-            cldtop_klev = k;
+          // Updraft temperature at the layer interface
+          const Real tu    = s_upd(k) - grav/cpair * z_int(k);
+          // Saturation check at interface pressure (average of adjacent mid-levels)
+          const Real p_ifc = (p_mid(k) + p_mid(k-1)) / 2;
+          Real estu, qstu;
+          qsat_hPa(tu, p_ifc, estu, qstu);
+
+          // LCL is the highest level where updraft is just saturated on ascent
+          if (q_upd(k) >= qstu) {
+            jlcl = k;
+            done = true;  // Fortran equivalent: goto 690
           }
-          doit = false;
-        } else if ((h_upd(k) > h_upd(jb) && tot_frz <= 0)
-                   || mflx_up(k) < ZMC::mu_min) {
-          // Neutral or negative buoyancy, or sub-threshold mass flux
-          cldtop_klev   = k + 1;
-          doit = false;
         }
       }
-    }
-  });
-  team.team_barrier();
+    });
+    team.team_barrier();
 
-  // =========================================================================
-  // 6f. Zero mass fluxes at and above updated cloud top (each k independent)
-  // =========================================================================
-  Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg, pver), [&] (const Int& k) {
-    if (lambda_max > 0) {
-      // Zero all updraft quantities at and above cloud top
-      if (k >= lel && k <= cldtop_klev) {
-        mflx_up(k) = 0;
-        entr_up(k) = 0;
-        detr_up(k) = 0;
-        h_upd(k)   = h_env(k);
+    // =========================================================================
+    // 6h. Above LCL: compute s_upd/q_upd from MSE and interface saturation
+    //     (each k independent given cldtop_klev and jlcl are known)
+    // =========================================================================
+    Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg + 1, pver), [&] (const Int& k) {
+      if (k > cldtop_klev && k <= jlcl && lambda_max > 0) {
+        // Saturated updraft: s and q follow from MSE and saturation constraint
+        s_upd(k) = s_int(k)  + (h_upd(k) - hsthat(k)) / (cpair  * (1 + gamhat(k)));
+        q_upd(k) = qsthat(k) + gamhat(k) * (h_upd(k) - hsthat(k)) / (latvap * (1 + gamhat(k)));
       }
-      // At the cloud top level: non-zero detrainment to conserve mass
-      if (k == cldtop_klev) {
-        detr_up(k) = mflx_up(k+1) / dz(k);
-        entr_up(k) = 0;
-        mflx_up(k) = 0;
+    });
+    team.team_barrier();
+
+    // =========================================================================
+    // 6i. Condensation rate from DSE budget (each k independent given mflx_up)
+    // =========================================================================
+    Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg + 1, pver), [&] (const Int& k) {
+      if (lambda_max > 0 && k >= cldtop_klev && k < jb) {
+        // Condensation = latent heat release implied by DSE flux divergence
+        cu(k) = ((mflx_up(k)*s_upd(k) - mflx_up(k+1)*s_upd(k+1))/dz(k)
+                 - (entr_up(k) - detr_up(k))*s_mid(k))
+                / (latvap/cpair);
+        if (k == cldtop_klev) cu(k) = 0;                           // No condensation at cloud top
+        cu(k) = Kokkos::max(Real(0), cu(k));           // Condensation must be non-negative
       }
-    }
-  });
-  team.team_barrier();
+    });
+    team.team_barrier();
 
-  // =========================================================================
-  // 6g. LCL determination: compute s_upd, q_upd from cloud base upward and
-  //     find the level where the updraft first reaches saturation
-  //     (serial: done flag and upward mass-balance chain)
-  // =========================================================================
-  Kokkos::single(Kokkos::PerTeam(team), [&] () {
-    bool done = false;
-    for (Int k = pver - 1; k >= msg + 1; --k) {
-      // Initialize s_upd, q_upd at cloud base from h_upd
-      if (k == jb && lambda_max > 0) {
-        q_upd(k) = q_mid(jb);
-        s_upd(k) = (h_upd(k) - latvap * q_upd(k)) / cpair;
-      }
-      // Compute updraft thermodynamics above cloud base up to cloud top
-      if (!done && k > cldtop_klev && k < jb && lambda_max > 0) {
-        s_upd(k) = mflx_up(k+1)/mflx_up(k) * s_upd(k+1)
-                 + dz(k)/mflx_up(k) * (entr_up(k) - detr_up(k)) * s_mid(k);
-        q_upd(k) = mflx_up(k+1)/mflx_up(k) * q_upd(k+1)
-                 + dz(k)/mflx_up(k) * (entr_up(k)*q_mid(k) - detr_up(k)*qst(k));
-
-        // Updraft temperature at the layer interface
-        const Real tu    = s_upd(k) - grav/cpair * z_int(k);
-        // Saturation check at interface pressure (average of adjacent mid-levels)
-        const Real p_ifc = (p_mid(k) + p_mid(k-1)) / 2;
-        Real estu, qstu;
-        qsat_hPa(tu, p_ifc, estu, qstu);
-
-        // LCL is the highest level where updraft is just saturated on ascent
-        if (q_upd(k) >= qstu) {
-          jlcl = k;
-          done = true;  // Fortran equivalent: goto 690
+    // =========================================================================
+    // 6j. Liquid water budget, rain production, total precipitation
+    //     (serial: ql(k) depends on ql(k+1) from level below)
+    // =========================================================================
+    Kokkos::single(Kokkos::PerTeam(team), [&] (Real& val) {
+      Real return_val = 0;
+      for (Int k = pver - 1; k >= msg + 1; --k) {
+        rprd(k) = 0;
+        if (k >= cldtop_klev && k < jb && lambda_max > 0 && mflx_up(k) >= 0) {
+          if (mflx_up(k) > 0) {
+            // Liquid water mass budget (without autoconversion sink)
+            const Real ql1 = (mflx_up(k+1)*ql(k+1)
+                              - dz(k)*detr_up(k)*ql(k+1)
+                              + dz(k)*cu(k)) / mflx_up(k);
+            // Apply autoconversion sink (c0mask * dz)
+            ql(k) = ql1 / (1 + dz(k)*c0mask);
+          } else {
+            ql(k) = 0;
+          }
+          // Net column precipitation = condensation minus detrained liquid
+          return_val += dz(k) * (cu(k) - detr_up(k)*ql(k+1));
+          // Rain production rate by autoconversion
+          rprd(k) = c0mask * mflx_up(k) * ql(k);
         }
       }
-    }
-  });
-  team.team_barrier();
-
-  // =========================================================================
-  // 6h. Above LCL: compute s_upd/q_upd from MSE and interface saturation
-  //     (each k independent given cldtop_klev and jlcl are known)
-  // =========================================================================
-  Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg + 1, pver), [&] (const Int& k) {
-    if (k > cldtop_klev && k <= jlcl && lambda_max > 0) {
-      // Saturated updraft: s and q follow from MSE and saturation constraint
-      s_upd(k) = s_int(k)  + (h_upd(k) - hsthat(k)) / (cpair  * (1 + gamhat(k)));
-      q_upd(k) = qsthat(k) + gamhat(k) * (h_upd(k) - hsthat(k)) / (latvap * (1 + gamhat(k)));
-    }
-  });
-  team.team_barrier();
-
-  // =========================================================================
-  // 6i. Condensation rate from DSE budget (each k independent given mflx_up)
-  // =========================================================================
-  Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg + 1, pver), [&] (const Int& k) {
-    if (lambda_max > 0 && k >= cldtop_klev && k < jb) {
-      // Condensation = latent heat release implied by DSE flux divergence
-      cu(k) = ((mflx_up(k)*s_upd(k) - mflx_up(k+1)*s_upd(k+1))/dz(k)
-               - (entr_up(k) - detr_up(k))*s_mid(k))
-              / (latvap/cpair);
-      if (k == cldtop_klev) cu(k) = 0;                           // No condensation at cloud top
-      cu(k) = Kokkos::max(Real(0), cu(k));           // Condensation must be non-negative
-    }
-  });
-  team.team_barrier();
-
-  // =========================================================================
-  // 6j. Liquid water budget, rain production, total precipitation
-  //     (serial: ql(k) depends on ql(k+1) from level below)
-  // =========================================================================
-  Kokkos::single(Kokkos::PerTeam(team), [&] (Real& val) {
-    Real return_val = 0;
-    for (Int k = pver - 1; k >= msg + 1; --k) {
-      rprd(k) = 0;
-      if (k >= cldtop_klev && k < jb && lambda_max > 0 && mflx_up(k) >= 0) {
-        if (mflx_up(k) > 0) {
-          // Liquid water mass budget (without autoconversion sink)
-          const Real ql1 = (mflx_up(k+1)*ql(k+1)
-                            - dz(k)*detr_up(k)*ql(k+1)
-                            + dz(k)*cu(k)) / mflx_up(k);
-          // Apply autoconversion sink (c0mask * dz)
-          ql(k) = ql1 / (1 + dz(k)*c0mask);
-        } else {
-          ql(k) = 0;
+      val = return_val;
+    }, totpcp);
+    team.team_barrier();
+  } else {
+    // =======================================================================
+    // ZM convective microphysics (zm_microp): EAM zm_conv.F90 zm_cloud_properties
+    // with zm_microp=.true. - two passes with the freezing heat of the previous
+    // pass in the updraft MSE budget, plume mass flux up to the LEL, and zm_mphy
+    // for the updraft condensate, precipitation and freezing. Serial per column.
+    // =======================================================================
+    const Real t_homofrz = 233.15;  // homogeneous freezing temperature
+    const Real t_mphase  = 40.;     // mixed phase temperature range
+    const Real tfreez    = PC::Tmelt.value;
+    const auto cmel = ekat::subview(mp.ws, 76);
+    const auto cmei = ekat::subview(mp.ws, 77);
+    const auto qliq = ekat::subview(mp.ws, 78);
+    Kokkos::single(Kokkos::PerTeam(team), [&] (Real& totpcp_out) {
+      Int jto = pver - 1;
+      Real totpcp_loc = 0;
+      const Int itnum = 2;
+      for (Int iter = 1; iter <= itnum; ++iter) {
+        for (Int k = pver - 1; k >= msg; --k) {
+          cu(k) = 0; ql(k) = 0; qliq(k) = 0; mp.qice(k) = 0; mp.frz(k) = 0;
         }
-        // Net column precipitation = condensation minus detrained liquid
-        return_val += dz(k) * (cu(k) - detr_up(k)*ql(k+1));
-        // Rain production rate by autoconversion
-        rprd(k) = c0mask * mflx_up(k) * ql(k);
-      }
-    }
-    val = return_val;
-  }, totpcp);
-  team.team_barrier();
+        totpcp_loc = 0;
+        h_upd(jb) = h_env(jb) + cpair*runtime_opt.tiedke_add;
+
+        // updraft mass flux profile (up to the LEL with zm_microp)
+        if (lambda_max > 0) {
+          mflx_up(jb) = 1;
+          entr_up(jb) = mflx_up(jb) / dz(jb);
+          for (Int k = pver - 1; k >= msg; --k) {
+            if (k >= lel && k < jb) {
+              const Real zuef = z_int(k) - z_int(jb);
+              const Real rmue = (1/lambda_max) * (std::exp(lambda(k+1)*zuef) - 1) / zuef;
+              mflx_up(k) = (1/lambda_max) * (std::exp(lambda(k)*zuef) - 1) / zuef;
+              entr_up(k) = (rmue - mflx_up(k+1)) / dz(k);
+              detr_up(k) = (rmue - mflx_up(k))   / dz(k);
+            }
+          }
+        }
+
+        // updraft MSE with the latent heat of fusion of the freezing condensate
+        const Int khigh = lel;
+        const Int klow  = jb;
+        for (Int k = klow - 1; k >= khigh; --k) {
+          if (k <= jb - 1 && k >= lel && lambda_max > 0) {
+            if (mflx_up(k) < ZMC::mu_min) {
+              h_upd(k)   = h_env(k);
+              mflx_up(k) = 0;
+              entr_up(k) = 0;
+              detr_up(k) = mflx_up(k+1) / dz(k);
+            } else {
+              h_upd(k) = ( mflx_up(k+1)*h_upd(k+1)
+                         + dz(k)*( entr_up(k)*h_env(k) + latice*tmp_frz(k) ) )
+                       / ( mflx_up(k) + dz(k)*detr_up(k) );
+            }
+          }
+        }
+
+        // total freezing of the previous pass
+        Real tot_frz_loc = 0;
+        for (Int k = 0; k < pver; ++k) tot_frz_loc += tmp_frz(k)*dz(k);
+
+        // cloud top
+        bool doit = true;
+        for (Int k = klow - 2; k >= khigh - 1; --k) {
+          if (doit && k <= jb - 2 && k >= lel - 1) {
+            if (h_upd(k) <= hsthat(k) && h_upd(k+1) > hsthat(k+1) && mflx_up(k) >= ZMC::mu_min) {
+              if (h_upd(k) - hsthat(k) < ZMC::hu_diff_min) {
+                cldtop_klev = k + 1;
+              } else {
+                cldtop_klev = k;
+              }
+              doit = false;
+            } else if ((h_upd(k) > h_upd(jb) && tot_frz_loc <= 0) || mflx_up(k) < ZMC::mu_min) {
+              cldtop_klev = k + 1;
+              doit = false;
+            }
+          }
+        }
+        if (iter == 1) jto = cldtop_klev;
+
+        // zero mass fluxes at and above cloud top
+        for (Int k = pver - 1; k >= msg; --k) {
+          if (lambda_max > 0) {
+            if (k >= lel && k <= cldtop_klev) {
+              mflx_up(k) = 0; entr_up(k) = 0; detr_up(k) = 0;
+              h_upd(k) = h_env(k);
+            }
+            if (k == cldtop_klev) {
+              detr_up(k) = mflx_up(k+1) / dz(k);
+              entr_up(k) = 0;
+              mflx_up(k) = 0;
+            }
+          }
+        }
+
+        // LCL
+        bool done = false;
+        for (Int k = pver - 1; k >= msg + 1; --k) {
+          if (k == jb && lambda_max > 0) {
+            q_upd(k) = q_mid(jb);
+            s_upd(k) = (h_upd(k) - latvap * q_upd(k)) / cpair;
+          }
+          if (!done && k > cldtop_klev && k < jb && lambda_max > 0) {
+            s_upd(k) = mflx_up(k+1)/mflx_up(k) * s_upd(k+1)
+                     + dz(k)/mflx_up(k) * (entr_up(k) - detr_up(k)) * s_mid(k);
+            q_upd(k) = mflx_up(k+1)/mflx_up(k) * q_upd(k+1)
+                     + dz(k)/mflx_up(k) * (entr_up(k)*q_mid(k) - detr_up(k)*qst(k));
+            const Real tu    = s_upd(k) - grav/cpair * z_int(k);
+            const Real p_ifc = (p_mid(k) + p_mid(k-1)) / 2;
+            Real estu, qstu;
+            qsat_hPa(tu, p_ifc, estu, qstu);
+            if (q_upd(k) >= qstu) {
+              jlcl = k;
+              done = true;
+            }
+          }
+        }
+
+        // above LCL: s_upd/q_upd from MSE and interface saturation
+        for (Int k = msg + 1; k < pver; ++k) {
+          if (k > cldtop_klev && k <= jlcl && lambda_max > 0) {
+            s_upd(k) = s_int(k)  + (h_upd(k) - hsthat(k)) / (cpair  * (1 + gamhat(k)));
+            q_upd(k) = qsthat(k) + gamhat(k) * (h_upd(k) - hsthat(k)) / (latvap * (1 + gamhat(k)));
+          }
+        }
+
+        // condensation in updraft (net of the freezing heat)
+        for (Int k = pver - 1; k >= msg + 1; --k) {
+          if (lambda_max > 0 && k >= cldtop_klev && k < jlcl + 1) {
+            cu(k) = ( ( mflx_up(k)*s_upd(k) - mflx_up(k+1)*s_upd(k+1) )/dz(k)
+                      - entr_up(k)*s_mid(k) + detr_up(k)*s_upd(k) ) / (latvap/cpair)
+                    - latice*tmp_frz(k)/latvap;
+            if (k == cldtop_klev) cu(k) = 0;
+            cu(k) = Kokkos::max(Real(0), cu(k));
+          }
+        }
+
+        // updraft temperature and ice fraction of the condensate
+        for (Int k = 0; k < pver; ++k) tug(k) = t_mid(k);
+        for (Int k = pver - 1; k >= msg + 1; --k) tug(k) = s_upd(k) - grav/cpair*z_int(k);
+        for (Int k = 0; k < pver; ++k) fice(k) = 0;
+        for (Int k = 0; k < pver - 1; ++k) {
+          if (tug(k+1) > tfreez) {
+            fice(k) = 0;
+          } else if (tug(k+1) < t_homofrz) {
+            fice(k) = 1;
+          } else {
+            fice(k) = (tfreez - tug(k+1)) / t_mphase;
+          }
+        }
+        for (Int k = 0; k < pver; ++k) {
+          cmei(k) = cu(k) * fice(k);
+          cmel(k) = cu(k) * (1 - fice(k));
+        }
+
+        zm_mphy(pver, msg, jb, cldtop_klev, jlcl, mp.time_step,
+                runtime_opt.auto_fac, runtime_opt.accr_fac, runtime_opt.micro_dcs,
+                runtime_opt.zm_microp_ccn, runtime_opt.zm_microp_so4, runtime_opt.zm_microp_dst,
+                lambda_max, s_upd, q_upd, mflx_up, detr_up, entr_up, z_int, p_mid, t_mid, q_mid,
+                gamhat, cmel, cmei, mp.ws,
+                qliq, mp.qice, mp.qcde, mp.qide, mp.qsde, mp.ncde, mp.nide, mp.nsde,
+                rprd, mp.sprd, tmp_frz);
+
+        for (Int k = pver - 1; k >= msg + 1; --k) {
+          // ql is the total cloud water (liquid + ice) as in EAM
+          ql(k) = qliq(k) + mp.qice(k);
+          mp.frz(k) = tmp_frz(k);
+        }
+        if (iter == 2 && cldtop_klev > jto) {
+          for (Int k = cldtop_klev; k >= jto; --k) {
+            mp.frz(k) = 0;
+            cu(k) = 0;
+          }
+        }
+        for (Int k = pver - 1; k >= msg + 1; --k) {
+          if (k >= cldtop_klev && k < jb && lambda_max > 0 && mflx_up(k) >= 0) {
+            totpcp_loc += dz(k)*(cu(k) - detr_up(k)*(mp.qcde(k+1) + mp.qide(k+1) + mp.qsde(k+1)));
+          }
+        }
+      } // iter
+      totpcp_out = totpcp_loc;
+    }, totpcp);
+    team.team_barrier();
+  }
 
   // =========================================================================
   // 7. Downdraft properties
@@ -470,6 +659,12 @@ void Functions<S,D>::zm_cloud_properties(
       entr_dn(k) = 0;
       evp(k)     = 0;
     }
+    // rprd is the cloud water converted to rain - (rain evaporated)
+    if (use_microp && rprd(k) > 0) {
+      const Real sfrac = Kokkos::min(Real(1), mp.sprd(k)/rprd(k));
+      mp.frz(k)  = mp.frz(k)  - evp(k)*sfrac;
+      mp.sprd(k) = mp.sprd(k) - evp(k)*sfrac;
+    }
     // Net precipitation production after evaporation
     rprd(k) = rprd(k) - evp(k);
   });
@@ -483,6 +678,12 @@ void Functions<S,D>::zm_cloud_properties(
     for (Int k = 1; k <= pver; ++k) {
       pflx(k) = pflx(k-1) + rprd(k-1) * dz(k-1);
     }
+    if (use_microp) {
+      pflxs(0) = 0;
+      for (Int k = 1; k <= pver; ++k) {
+        pflxs(k) = pflxs(k-1) + mp.sprd(k-1) * dz(k-1);
+      }
+    }
   });
   team.team_barrier();
 
@@ -493,6 +694,38 @@ void Functions<S,D>::zm_cloud_properties(
     mflx_net(k) = mflx_up(k) + mflx_dn(k);
   });
   team.team_barrier();
+
+  // =========================================================================
+  // 11. zm_microp: protect against rounding error in the snow flux and disable
+  //     columns with the cloud top at or below the LCL (as in EAM)
+  // =========================================================================
+  if (use_microp) {
+    Kokkos::single(Kokkos::PerTeam(team), [&] () {
+      if (pflxs(pver) > pflx(pver)) {
+        Real dum = (pflxs(pver) - pflx(pver)) / ZMC::omsm;
+        for (Int k = pver - 1; k >= msg + 1; --k) {
+          if (mp.sprd(k) > 0 && dum > 0) {
+            const Real sdum = Kokkos::min(mp.sprd(k), dum/dz(k));
+            mp.sprd(k) = mp.sprd(k) - sdum;
+            mp.frz(k)  = mp.frz(k)  - sdum;
+            dum = dum - sdum*dz(k);
+          }
+        }
+      }
+      if (cldtop_klev >= jlcl) {
+        for (Int k = msg; k < pver; ++k) {
+          mflx_up(k) = 0; entr_up(k) = 0; detr_up(k) = 0; ql(k) = 0; cu(k) = 0;
+          evp(k) = 0; mflx_dn(k) = 0; entr_dn(k) = 0; mflx_net(k) = 0; rprd(k) = 0;
+          fice(k) = 0;
+        }
+        for (Int k = 0; k < pver; ++k) {
+          mp.frz(k) = 0; mp.sprd(k) = 0; mp.qcde(k) = 0; mp.qide(k) = 0; mp.qsde(k) = 0;
+          mp.ncde(k) = 0; mp.nide(k) = 0; mp.nsde(k) = 0; mp.qice(k) = 0;
+        }
+      }
+    });
+    team.team_barrier();
+  }
 
   // Release workspace
   workspace.template release_many_contiguous<15>(

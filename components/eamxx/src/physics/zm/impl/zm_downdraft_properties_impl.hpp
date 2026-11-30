@@ -134,6 +134,7 @@ void Functions<S,D>::zm_downdraft_properties(
         evp(k) = -entr_dn(k)*q_mid(k) + (mflx_dn(k)*q_dnd(k) - mflx_dn(k+1)*q_dnd(k+1)) / dz(k);
         evp(k) = Kokkos::max(evp(k), Real(0));
         const Real mdt = Kokkos::min(mflx_dn(k+1), -ZMC::small);
+        if (runtime_opt.zm_microp) evp(k) = Kokkos::min(evp(k), rprd(k));
         s_dnd(k+1) = ((PC::LatVap.value/PC::Cpair.value*evp(k) - entr_dn(k)*s_mid(k))*dz(k) + mflx_dn(k)*s_dnd(k)) / mdt;
         return_val += dz(k)*entr_dn(k)*q_mid(k);
       }
