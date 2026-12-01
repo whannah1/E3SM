@@ -227,7 +227,8 @@ CONTAINS
             calendar=calendar, reset_domain_mask=.true.)
     else
        if (datamode == 'SST_AQUAPANAL' .or. datamode == 'SST_AQUAPFILE' .or. &
-           datamode == 'SOM_AQUAP' .or. datamode == 'SST_AQUAP_CONSTANT' ) then
+           datamode == 'SOM_AQUAP' .or. datamode == 'SST_AQUAP_CONSTANT' .or. &
+           datamode == 'RSO_AQUAPANAL' ) then
           ! Special logic for either prescribed or som aquaplanet - overwrite and
           call shr_strdata_init(SDOCN,mpicom,compid,name='ocn', calendar=calendar, reset_domain_mask=.true.)
        elseif (trim(datamode) == 'GTSM') then
@@ -505,6 +506,7 @@ CONTAINS
 
        if (     trim(datamode) == 'SOM' &       ! Traditional slab ocean
            .or. trim(datamode) == 'RSO' &       ! Relaxed slab ocean
+           .or. trim(datamode) == 'RSO_AQUAPANAL' & ! Relaxed slab ocean aquaplanet
            .or. trim(datamode) == 'SOM_AQUAP' & ! Aquaplanet slab ocean
           ) then
           if (exists1) then
@@ -601,6 +603,7 @@ CONTAINS
     ! relaxed slab ocean mode variables
     real(R8)      :: RSO_bckgrd_sst        ! background SST 
     real(R8)      :: RSO_X_cool            ! logistics function weight
+    real(R8), allocatable :: RSO_aqp_sst(:) ! analytic aquaplanet background SST [K]
     real(R8)      :: u10                   ! 10 m wind
     ! relaxed slab ocean fixed parameters
     integer,  parameter :: RSO_slab_option = 0                  ! Option for setting RSO_X_cool
@@ -913,6 +916,52 @@ CONTAINS
         enddo ! lsize
       endif ! firstcall
 
+    ! Relaxed slab ocean (as in 'RSO' above) for aquaplanet, where the background SST for
+    ! the Newtonian relaxation is the analytic aquaplanet SST (+ sst_aquap_offset) rather than
+    ! a stream, and the mixed layer depth is the globally fixed value RSO_fixed_MLD
+    case('RSO_AQUAPANAL')
+      lsize = mct_avect_lsize(o2x)
+      if (RSO_fixed_MLD <= 0._r8) then
+        write(logunit,*) 'ERROR: RSO_AQUAPANAL requires RSO_fixed_MLD > 0, RSO_fixed_MLD = ',RSO_fixed_MLD
+        call shr_sys_abort('docn RSO_AQUAPANAL: RSO_fixed_MLD must be > 0')
+      end if
+      allocate(RSO_aqp_sst(lsize))
+      RSO_aqp_sst(:) = 0._r8
+      call prescribed_sst(xc, yc, lsize, aquap_option, RSO_aqp_sst)
+      RSO_aqp_sst(:) = RSO_aqp_sst(:) + TkFrz + sst_aquap_offset
+      hn = RSO_fixed_MLD
+      if (firstcall) then
+        do n = 1,lsize
+          if (.not. read_restart) somtp(n) = RSO_aqp_sst(n)
+          o2x%rAttr(kt,n) = somtp(n)
+          o2x%rAttr(kq,n) = 0.0_R8
+          if (ksomask /= 0) o2x%rAttr(ksomask,n) = ggrid%data%rAttr(kfrac,n)
+        enddo
+      else   ! firstcall
+        do n = 1,lsize
+          u10 = SQRT(x2o%rAttr(k10uu,n))
+          if (RSO_slab_option==0) RSO_X_cool = 1._r8/(1._r8+EXP(-0.5_r8*(u10-30._r8)) )                      ! SLAB1
+          if (RSO_slab_option==1) RSO_X_cool =(1._r8/(1._r8+EXP(-0.2_r8*(u10-30._r8)) ))*(u10*2.4_r8/80._r8) ! SLAB2
+          if (RSO_slab_option==2) RSO_X_cool = 0.0_r8                                                        ! THERMO
+          o2x%rAttr(kt,n) = somtp(n) &
+                            +( x2o%rAttr(kswnet,n)        & ! shortwave net
+                              +x2o%rAttr(klwup ,n)        & ! longwave up
+                              +x2o%rAttr(klwdn ,n)        & ! longwave down
+                              +x2o%rAttr(ksen  ,n)        & ! sfc sensible heat flux
+                              +x2o%rAttr(klat  ,n)        & ! sfc latent heat flux
+                              -x2o%rAttr(ksnow ,n)*latice & ! latent heat from snow
+                              -x2o%rAttr(krofi ,n)*latice & ! latent heat from runoff
+                            ) * dt/(cpsw*rhosw*hn) &
+                            - RSO_X_cool*RSO_R_cool*((somtp(n)-RSO_Tdeep)/RSO_dT_o)*(RSO_h_o/hn)*dt & ! Turb mixing
+                            + (1._r8/RSO_relax_tau)*(RSO_aqp_sst(n) - somtp(n))*dt ! Newtonian Relaxation
+          o2x%rAttr(kq,n) = 0.0_R8                              ! ignore ice formed or melt potential
+          o2x%rAttr(kt,n) = max( TkFrzSw, o2x%rAttr(kt,n) )    ! cap SSTs to freezing
+          if (ksomask /= 0) o2x%rAttr(ksomask,n) = ggrid%data%rAttr(kfrac,n)
+          somtp(n) = o2x%rAttr(kt,n)
+        enddo
+      endif ! firstcall
+      deallocate(RSO_aqp_sst)
+
     case('SOM_AQUAP')
        lsize = mct_avect_lsize(o2x)
        do n = 1,SDOCN%nstreams
@@ -1053,6 +1102,7 @@ CONTAINS
        endif
        if (     trim(datamode) == 'SOM' &       ! Traditional slab ocean
            .or. trim(datamode) == 'RSO' &       ! Relaxed slab ocean
+           .or. trim(datamode) == 'RSO_AQUAPANAL' & ! Relaxed slab ocean aquaplanet
            .or. trim(datamode) == 'SOM_AQUAP' & ! Aquaplanet slab ocean
           ) then
           if (my_task == master_task) write(logunit,F04) ' writing ',trim(rest_file),target_ymd,target_tod

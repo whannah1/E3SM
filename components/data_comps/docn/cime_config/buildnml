@@ -92,7 +92,7 @@ def _create_namelists(case, confdir, inst_string, infile, nmlgen, data_list_path
         nmlgen.create_stream_file_and_update_shr_strdata_nml(config, case.get_value("CASEROOT"), stream, stream_path, data_list_path)
 
     # For aquaplanet prescribed have no streams
-    match = re.match(r'^sst_aquap\d+',docn_mode)
+    match = re.match(r'^(sst|rso)_aquap\d+',docn_mode)
     if match is not None:
         if match.group(0):
             value = ['null']

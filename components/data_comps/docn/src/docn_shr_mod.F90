@@ -154,6 +154,16 @@ CONTAINS
        datamode = "SST_AQUAPANAL"
     end if
 
+    ! Special logic for relaxed slab ocean aquaplanet (relax toward analytic aquaplanet SST)
+    if (datamode(1:9) == 'RSO_AQUAP') then
+       if (len_trim(datamode) == 10) then
+          read(datamode(10:10),'(i1)') aquap_option
+       else if (len_trim(datamode) == 11) then
+          read(datamode(10:11),'(i2)') aquap_option
+       end if
+       datamode = "RSO_AQUAPANAL"
+    end if
+
     ! Validate mode
 
     if (trim(datamode) == 'NULL'                .or. &
@@ -165,6 +175,7 @@ CONTAINS
         trim(datamode) == 'IAF'                 .or. &
         trim(datamode) == 'SOM'                 .or. & ! Traditional slab ocean
         trim(datamode) == 'RSO'                 .or. & ! Relaxed slab ocean
+        trim(datamode) == 'RSO_AQUAPANAL'       .or. & ! Relaxed slab ocean w/ analytic aquaplanet SST
         trim(datamode) == 'SOM_AQUAP'           .or. & ! Aquaplanet slab ocean
         trim(datamode) == 'GTSM') then
        if (my_task == master_task) then
@@ -196,6 +207,7 @@ CONTAINS
     endif
     if (trim(datamode) == 'SOM')       ocn_prognostic = .true. ! Traditional slab ocean
     if (trim(datamode) == 'RSO')       ocn_prognostic = .true. ! Relaxed slab ocean
+    if (trim(datamode) == 'RSO_AQUAPANAL') ocn_prognostic = .true. ! Relaxed slab ocean aquaplanet
     if (trim(datamode) == 'SOM_AQUAP') ocn_prognostic = .true. ! Aquaplanet slab ocean
 
   end subroutine docn_shr_read_namelists
