@@ -136,6 +136,7 @@ module prep_ocn_mod
 
   ! flag that saves rof_c2_ocn value from init routine, to be used for merge routine
   logical                  :: rof_c2_ocn_saved
+  logical                  :: ice_present_saved ! i2x tags only exist on the ocean mesh if ice is present
 
   ! other module variables
   integer       :: mpicom_CPLID   ! MPI cpl communicator
@@ -760,6 +761,7 @@ contains
        call shr_sys_flush(logunit)
 
        rof_c2_ocn_saved = rof_c2_ocn  ! save the value, and use it for merge, later
+       ice_present_saved = ice_present  ! i2x tags are only defined on mboxid when ice is present
        if (rof_c2_ocn) then
           if (iamroot_CPLID) then
              write(logunit,*) ' '
@@ -1781,11 +1783,17 @@ subroutine prep_ocn_mrg_moab(infodata, xao_ox, timer_mrg)
       call shr_sys_abort(subname//' error in getting a2x_om array ')
     endif
 
-    tagname = trim(seq_flds_i2x_fields)//C_NULL_CHAR
-    arrsize = niflds * lsize !        allocate (i2x_om (lsize, niflds))
-    ierr = iMOAB_GetDoubleTagStorage ( mboxid, tagname, arrsize , ent_type, i2x_om)
-    if (ierr .ne. 0) then
-      call shr_sys_abort(subname//' error in getting i2x_om array ')
+    if (ice_present_saved) then
+      tagname = trim(seq_flds_i2x_fields)//C_NULL_CHAR
+      arrsize = niflds * lsize !        allocate (i2x_om (lsize, niflds))
+      ierr = iMOAB_GetDoubleTagStorage ( mboxid, tagname, arrsize , ent_type, i2x_om)
+      if (ierr .ne. 0) then
+        call shr_sys_abort(subname//' error in getting i2x_om array ')
+      endif
+    else
+      ! no ice component (e.g. SICE with a prognostic data ocean) => no i2x tags on the
+      ! ocean mesh, so use zero ice contributions (ice fraction is zero anyway)
+      i2x_om(:,:) = 0._R8
     endif
 
     if (rof_c2_ocn_saved) then
