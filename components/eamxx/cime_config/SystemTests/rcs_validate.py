@@ -145,12 +145,20 @@ def gen_testmods(manifest, root=RCS_VAL_DIR):
 # Outcome classification
 # --------------------------------------------------------------------------------------------------
 def parse_teststatus(text):
-    """Return {phase: status} from a CIME TestStatus file."""
+    """
+    Return {phase: status} from a CIME TestStatus file.
+
+    CIME marks a phase that raised an exception as FAIL with the comment 'exception'; that is
+    returned as ERROR so a crash is not mistaken for a verdict.
+    """
     phases = {}
     for line in text.splitlines():
         parts = line.split()
         if len(parts) >= 3 and parts[0] in ("PASS", "FAIL", "PEND", "DIFF", "NLFAIL"):
-            phases[parts[2]] = parts[0]
+            status = parts[0]
+            if status == "FAIL" and parts[3:4] == ["exception"]:
+                status = "ERROR"
+            phases[parts[2]] = status
     return phases
 
 
@@ -159,13 +167,16 @@ def classify(phases, log_text=""):
     Map one test's phases to PASS, FAIL, ERROR, N/A or PEND.
 
     PASS/FAIL are the RCS verdict (the BASELINE phase). ERROR is a failure before the comparison
-    (setup, build, run). N/A is a case whose required processes are not in the compset.
+    (setup, build, run) or an exception during the comparison itself. N/A is a case whose
+    required processes are not in the compset.
     """
     if NOT_APPLICABLE_MARKER in log_text:
         return "N/A"
-    if any(phases.get(p) == "FAIL" for p in PRE_COMPARE_PHASES):
+    if any(phases.get(p) in ("FAIL", "ERROR") for p in PRE_COMPARE_PHASES):
         return "ERROR"
     status = phases.get("BASELINE")
+    if status == "ERROR":
+        return "ERROR"
     if status == "PASS":
         return "PASS"
     if status == "FAIL":
@@ -193,7 +204,11 @@ def collect_outcomes(manifest, test_root, test_ids):
     for tid in test_ids:
         for status_file in glob.glob(os.path.join(test_root, f"*.{tid}", "TestStatus")):
             case_dir = os.path.dirname(status_file)
-            testmods = os.path.basename(case_dir)[: -len(f".{tid}")].split(".")[-1]
+            # CIME inserts .C (compare) or .G (generate) before the test id
+            parts = os.path.basename(case_dir)[: -len(f".{tid}")].split(".")
+            if parts[-1] in ("C", "G", "GC", "CG"):
+                parts = parts[:-1]
+            testmods = parts[-1]
             case = by_testmods.get(testmods)
             if case is None or case["expect"] == "control":
                 continue

@@ -114,7 +114,9 @@ class StatisticalTest(ABC):
                 "reason": "Insufficient samples",
             }
 
-        if np.allclose(a, b, equal_nan=True):
+        # NaN removal can leave the two samples with different sizes, and allclose
+        # needs equal shapes, so the identical-samples shortcut only applies then
+        if len(a) == len(b) and np.allclose(a, b, equal_nan=True):
             return {
                 "statistic": 0.0,
                 "pvalue": 1.0,
@@ -1304,6 +1306,10 @@ def _candidate_variables(ds):
     for name in ds.data_vars:
         dims = ds[name].dims
         if name in skip or "time" not in dims or "ncol" not in dims:
+            continue
+        # 1000 hPa is below ground over much of the globe, so a member's regional mean can be
+        # all fill values (e.g. sh_polar); leave these fields out of the comparison
+        if name.endswith("_at_1000hPa"):
             continue
         extra = [d for d in dims if d not in ("time", "ncol", "lev", "ilev")]
         if extra:
