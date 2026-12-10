@@ -1,0 +1,482 @@
+{
+ "description": "RCS validation cases. Each case is the family's control plus one change, run from one commit and compared against the family's control baseline. Regenerate the testmod directories with: rcs-validate gen-testmods",
+ "testcase": "RCS_Vmct",
+ "families": {
+  "v1": {
+   "compset": "F2010-SCREAMv1",
+   "testmods_prefix": "eamxx-rcs_val-v1"
+  },
+  "beta": {
+   "compset": "F2010xx-BETA",
+   "testmods_prefix": "eamxx-rcs_val-beta",
+   "requires": [
+    "zm",
+    "gw"
+   ]
+  }
+ },
+ "expect_meaning": {
+  "control": "generates the family baseline",
+  "pass": "must pass; a FAIL is a false alarm",
+  "fail": "must fail; a PASS is a miss",
+  "graded": "one step of a ladder; the FAIL fraction should rise with the size of the change",
+  "info": "outcome not known in advance; reported, not scored"
+ },
+ "swap_whitelist_note": "Process-order cases are curated, one testmod each, because some swaps break the model on the first step. Add a swap only after it has run.",
+ "cases": [
+  {
+   "name": "control",
+   "family": "v1",
+   "expect": "control",
+   "description": "Shared baseline ensemble for the v1 family; generated, never compared."
+  },
+  {
+   "name": "null",
+   "family": "v1",
+   "expect": "pass",
+   "description": "No change. Same config as the control with disjoint seeds."
+  },
+  {
+   "name": "roundoff_p3_max_total_ni",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::max_total_ni scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::max_total_ni": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_autoconversion_prefactor",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::autoconversion_prefactor scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::autoconversion_prefactor": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_autoconversion_qc_exponent",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::autoconversion_qc_exponent scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::autoconversion_qc_exponent": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_autoconversion_nc_exponent",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::autoconversion_nc_exponent scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::autoconversion_nc_exponent": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_autoconversion_radius",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::autoconversion_radius scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::autoconversion_radius": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_accretion_prefactor",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::accretion_prefactor scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::accretion_prefactor": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_accretion_qc_exponent",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::accretion_qc_exponent scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::accretion_qc_exponent": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_rain_selfcollection_prefactor",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::rain_selfcollection_prefactor scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::rain_selfcollection_prefactor": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_spa_ccn_to_nc_factor",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::spa_ccn_to_nc_factor scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::spa_ccn_to_nc_factor": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_cldliq_to_ice_collection_factor",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::cldliq_to_ice_collection_factor scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::cldliq_to_ice_collection_factor": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_max_rime_rho",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::max_rime_rho scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::max_rime_rho": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_immersion_freezing_exponent",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::immersion_freezing_exponent scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::immersion_freezing_exponent": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_deposition_nucleation_exponent",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::deposition_nucleation_exponent scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::deposition_nucleation_exponent": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_p3_ice_sedimentation_factor",
+   "family": "v1",
+   "expect": "pass",
+   "description": "p3::ice_sedimentation_factor scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "p3"
+   ],
+   "config": {
+    "param_scale": {
+     "p3::ice_sedimentation_factor": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_shoc_lambda_slope",
+   "family": "v1",
+   "expect": "pass",
+   "description": "shoc::lambda_slope scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "shoc"
+   ],
+   "config": {
+    "param_scale": {
+     "shoc::lambda_slope": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_shoc_thl2tune",
+   "family": "v1",
+   "expect": "pass",
+   "description": "shoc::thl2tune scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "shoc"
+   ],
+   "config": {
+    "param_scale": {
+     "shoc::thl2tune": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_shoc_length_fac",
+   "family": "v1",
+   "expect": "pass",
+   "description": "shoc::length_fac scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "shoc"
+   ],
+   "config": {
+    "param_scale": {
+     "shoc::length_fac": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_shoc_c_diag_3rd_mom",
+   "family": "v1",
+   "expect": "pass",
+   "description": "shoc::c_diag_3rd_mom scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "shoc"
+   ],
+   "config": {
+    "param_scale": {
+     "shoc::c_diag_3rd_mom": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_shoc_coeff_kh",
+   "family": "v1",
+   "expect": "pass",
+   "description": "shoc::coeff_kh scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "shoc"
+   ],
+   "config": {
+    "param_scale": {
+     "shoc::coeff_kh": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "roundoff_shoc_coeff_km",
+   "family": "v1",
+   "expect": "pass",
+   "description": "shoc::coeff_km scaled by 1+1e-14 (round-off level).",
+   "requires": [
+    "shoc"
+   ],
+   "config": {
+    "param_scale": {
+     "shoc::coeff_km": 1.00000000000001
+    }
+   }
+  },
+  {
+   "name": "pe_layout",
+   "family": "v1",
+   "expect": "pass",
+   "description": "Half the MPI tasks per instance (or 2 if it was 1). Changes the decomposition only.",
+   "shell": [
+    "n=$(./xmlquery --value NTASKS_ATM)",
+    "if [ \"$n\" -gt 1 ]; then n2=$((n / 2)); else n2=2; fi",
+    "./xmlchange NTASKS=$n2"
+   ]
+  },
+  {
+   "name": "tms_off",
+   "family": "v1",
+   "expect": "fail",
+   "description": "TMS removed from mac_aero_mic. Land surface stress changes, so near-surface fields should shift.",
+   "requires": [
+    "tms"
+   ],
+   "config": {
+    "proc_remove": [
+     {
+      "group": "mac_aero_mic",
+      "proc": "tms"
+     }
+    ]
+   }
+  },
+  {
+   "name": "tms_x0p99",
+   "family": "v1",
+   "expect": "graded",
+   "ladder": "tms",
+   "level": 0.99,
+   "description": "tms::drag_scaling_factor scaled by 0.99.",
+   "requires": [
+    "tms"
+   ],
+   "config": {
+    "param_scale": {
+     "tms::drag_scaling_factor": 0.99
+    }
+   }
+  },
+  {
+   "name": "tms_x0p95",
+   "family": "v1",
+   "expect": "graded",
+   "ladder": "tms",
+   "level": 0.95,
+   "description": "tms::drag_scaling_factor scaled by 0.95.",
+   "requires": [
+    "tms"
+   ],
+   "config": {
+    "param_scale": {
+     "tms::drag_scaling_factor": 0.95
+    }
+   }
+  },
+  {
+   "name": "tms_x0p9",
+   "family": "v1",
+   "expect": "graded",
+   "ladder": "tms",
+   "level": 0.9,
+   "description": "tms::drag_scaling_factor scaled by 0.9.",
+   "requires": [
+    "tms"
+   ],
+   "config": {
+    "param_scale": {
+     "tms::drag_scaling_factor": 0.9
+    }
+   }
+  },
+  {
+   "name": "tms_x0p5",
+   "family": "v1",
+   "expect": "graded",
+   "ladder": "tms",
+   "level": 0.5,
+   "description": "tms::drag_scaling_factor scaled by 0.5.",
+   "requires": [
+    "tms"
+   ],
+   "config": {
+    "param_scale": {
+     "tms::drag_scaling_factor": 0.5
+    }
+   }
+  },
+  {
+   "name": "tms_x0",
+   "family": "v1",
+   "expect": "fail",
+   "ladder": "tms",
+   "level": 0.0,
+   "description": "tms::drag_scaling_factor scaled by 0.0.",
+   "requires": [
+    "tms"
+   ],
+   "config": {
+    "param_scale": {
+     "tms::drag_scaling_factor": 0.0
+    }
+   }
+  },
+  {
+   "name": "control",
+   "family": "beta",
+   "expect": "control",
+   "description": "Shared baseline ensemble for the beta family (has ZM and GW)."
+  },
+  {
+   "name": "null",
+   "family": "beta",
+   "expect": "pass",
+   "description": "No change, beta family."
+  },
+  {
+   "name": "gwd_off",
+   "family": "beta",
+   "expect": "info",
+   "description": "GW removed from physics. Circulation aloft changes; whether it reaches climate-changing scale is open.",
+   "requires": [
+    "gw"
+   ],
+   "config": {
+    "proc_remove": [
+     {
+      "group": "physics",
+      "proc": "gw"
+     }
+    ]
+   }
+  },
+  {
+   "name": "zm_after_mam",
+   "family": "beta",
+   "expect": "info",
+   "description": "ZM (and GW, which uses ZM heating) moved after mac_aero_mic, before rrtmgp. No parameter changes; an ne30 test found it impactful (Confluence: ZM Process Ordering Test).",
+   "requires": [
+    "zm",
+    "gw",
+    "mac_aero_mic"
+   ],
+   "config": {
+    "proc_move": [
+     {
+      "group": "physics",
+      "proc": "zm",
+      "after": "mac_aero_mic"
+     },
+     {
+      "group": "physics",
+      "proc": "gw",
+      "after": "zm"
+     }
+    ]
+   }
+  }
+ ]
+}

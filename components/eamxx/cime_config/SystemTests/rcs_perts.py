@@ -101,7 +101,7 @@ def update_yaml_file(yaml_file, seed, pert_out):
 SEED_MAX = 2**31 - 1
 
 
-def member_seed(git_hash, role, tag, inst):
+def member_seed(git_hash, role, tag, inst, salt=""):
     """
     Return a positive 31-bit seed for one ensemble member.
 
@@ -110,15 +110,19 @@ def member_seed(git_hash, role, tag, inst):
         role: 'baseline' or 'test'
         tag: season tag such as 'm01', or '' for a single-season run
         inst: 1-based instance number
+        salt: optional extra string, e.g. a test id, so repeated validation runs at one commit
+              draw fresh seeds; an empty salt reproduces the unsalted seeds
     """
     text = f"rcs:{git_hash}:{role}:{tag}:{int(inst):04d}"
+    if salt:
+        text += f":{salt}"
     seed = int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:8], 16) % SEED_MAX
     return seed if seed > 0 else 1
 
 
-def ensemble_seeds(git_hash, role, tag, n_inst):
+def ensemble_seeds(git_hash, role, tag, n_inst, salt=""):
     """Return {inst: seed} for instances 1..n_inst; raises if two members collide."""
-    seeds = {i: member_seed(git_hash, role, tag, i) for i in range(1, n_inst + 1)}
+    seeds = {i: member_seed(git_hash, role, tag, i, salt) for i in range(1, n_inst + 1)}
     if len(set(seeds.values())) != n_inst:
         raise ValueError(f"Seed collision within ensemble {role}/{tag}: {seeds}")
     return seeds
@@ -221,3 +225,67 @@ def prepare_instance_yamls(input_yaml, output_yaml, seeds, tag=None, freq=None,
             f.writelines(_set_seed(in_lines, seed, out_name, inst))
         with open(f"{output_yaml}_{inst:04d}", "w", encoding="utf-8") as f:
             f.writelines(_set_output(out_lines, inst, tag, freq, freq_units))
+
+
+# --------------------------------------------------------------------------------------------------
+# Validation-case helpers
+#
+# The RCS validation cases (testmods under eamxx/rcs_val) describe their change in rcs_config
+# files instead of shell commands, because some changes depend on values that only exist after
+# case.setup (a parameter scaled relative to its default, a process moved within the current
+# list). These helpers are pure so they can be unit-tested without CIME.
+# --------------------------------------------------------------------------------------------------
+_PROCS_RE = re.compile(r"<atm_procs_list\b[^>]*>([^<]*)</atm_procs_list>")
+
+
+def parse_proc_list(value):
+    """Turn an atm_procs_list value ('a,b', '[a, b]', "['a','b']") into a list of names."""
+    text = value.strip().strip("[]")
+    return [p.strip().strip("'\"") for p in text.split(",") if p.strip().strip("'\"")]
+
+
+def procs_in_namelist(xml_text):
+    """Return the set of every process name listed in any atm_procs_list of namelist_scream.xml."""
+    procs = set()
+    for match in _PROCS_RE.finditer(xml_text):
+        procs.update(parse_proc_list(match.group(1)))
+    return procs
+
+
+def move_proc(procs, proc, after):
+    """Return a copy of procs with proc moved to just after the process named after."""
+    if proc not in procs or after not in procs:
+        raise ValueError(f"Cannot move {proc} after {after}: list is {procs}")
+    out = [p for p in procs if p != proc]
+    out.insert(out.index(after) + 1, proc)
+    return out
+
+
+def scaled_value(old, factor):
+    """Scale a real parameter given as text; returns full-precision text."""
+    return repr(float(old) * float(factor))
+
+
+def swap_testmods(test_name, testmods):
+    """
+    Replace the testmods field of a CIME test name, keeping any baseline-name prefix.
+
+    'base/RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.pm-cpu_gnu.eamxx-rcs_val-v1-tms_off'
+    with testmods 'eamxx-rcs_val-v1-control' becomes
+    'base/RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.pm-cpu_gnu.eamxx-rcs_val-v1-control'.
+    """
+    head, _, name = test_name.rpartition("/")
+    fields = name.split(".")
+    if len(fields) < 4:
+        raise ValueError(f"Not a full test name: {name}")
+    fields = fields[:4] + [testmods]
+    new = ".".join(fields)
+    return f"{head}/{new}" if head else new
+
+
+def merge_configs(base, *updates):
+    """Shallow-merge config dicts in order; later files win key by key."""
+    out = dict(base)
+    for upd in updates:
+        out.update(upd)
+    return out

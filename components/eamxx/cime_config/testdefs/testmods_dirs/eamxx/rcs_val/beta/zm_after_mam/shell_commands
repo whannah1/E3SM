@@ -1,0 +1,25 @@
+#!/bin/bash
+# Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
+# ZM (and GW, which uses ZM heating) moved after mac_aero_mic, before rrtmgp. No parameter changes; an ne30 test found it impactful (Confluence: ZM Process Ordering Test).
+
+cat > rcs_config_case.json <<'RCS_VAL_EOF'
+{
+ "proc_move": [
+  {
+   "group": "physics",
+   "proc": "zm",
+   "after": "mac_aero_mic"
+  },
+  {
+   "group": "physics",
+   "proc": "gw",
+   "after": "zm"
+  }
+ ],
+ "requires_procs": [
+  "gw",
+  "mac_aero_mic",
+  "zm"
+ ]
+}
+RCS_VAL_EOF

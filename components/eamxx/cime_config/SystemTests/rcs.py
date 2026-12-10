@@ -78,9 +78,32 @@ RCS_DEFAULTS = {
     "pooled_correction": "bonferroni",
     # seeds: 'hashed' (disjoint between baseline and test) or 'index' (legacy, seed = member)
     "seed_scheme": "hashed",
+    # extra seed salt; with salt_with_testid the CIME test id is appended, so repeated
+    # validation runs at one commit draw fresh seeds
+    "seed_salt": "",
+    "salt_with_testid": False,
+    # validation cases: compare against the baseline of the same test with these testmods
+    # (e.g. 'eamxx-rcs_val-v1-control') instead of the test's own baseline
+    "baseline_testmod": None,
+    # validation cases: processes that must be in the atm process tree, else the case is N/A
+    "requires_procs": [],
+    # validation cases: changes applied right after case.setup
+    #   param_scale: {"tms::drag_scaling_factor": 0.5} scales the current value
+    #   proc_move:   [{"group": "physics", "proc": "zm", "after": "mac_aero_mic"}]
+    #   proc_remove: [{"group": "mac_aero_mic", "proc": "tms"}]
+    #   atmchanges:  ["p3::do_ice_production=false"] passed to atmchange as is
+    "param_scale": {},
+    "proc_move": [],
+    "proc_remove": [],
+    "atmchanges": [],
 }
 
-CONFIG_FILE_NAME = "rcs_config.json"
+# Marker that the validation scorecard reads to report a case as not applicable
+NOT_APPLICABLE_MARKER = "RCS_VAL_NOT_APPLICABLE"
+
+# CASEROOT/rcs_config*.json files are merged in name order, so a validation testmod can write
+# rcs_config.json (shared settings) and rcs_config_case.json (its own change)
+CONFIG_FILE_GLOB = "rcs_config*.json"
 SEEDS_FILE_NAME = "rcs_seeds.json"
 
 
@@ -98,10 +121,10 @@ class RCS(SystemTestsCommon):
     # Configuration helpers
     # ----------------------------------------------------------------------------------------------
     def _rcs_config(self):
-        """Return RCS_DEFAULTS updated with CASEROOT/rcs_config.json, validated."""
+        """Return RCS_DEFAULTS updated with CASEROOT/rcs_config*.json, validated."""
         cfg = json.loads(json.dumps(RCS_DEFAULTS))
-        cfg_file = Path(self._case.get_value("CASEROOT")) / CONFIG_FILE_NAME
-        if cfg_file.is_file():
+        caseroot = Path(self._case.get_value("CASEROOT"))
+        for cfg_file in sorted(caseroot.glob(CONFIG_FILE_GLOB)):
             with open(cfg_file, "r", encoding="utf-8") as f:
                 user_cfg = json.load(f)
             unknown = sorted(set(user_cfg) - set(cfg))
@@ -129,6 +152,13 @@ class RCS(SystemTestsCommon):
     def _role(self):
         """'baseline' when generating a baseline, otherwise 'test'."""
         return "baseline" if self._case.get_value("GENERATE_BASELINE") else "test"
+
+    def _seed_salt(self, cfg):
+        salt = str(cfg["seed_salt"] or "")
+        if cfg["salt_with_testid"]:
+            testid = self._case.get_value("TEST_TESTID") or ""
+            salt = f"{salt}:{testid}" if salt else testid
+        return salt
 
     def _git_hash(self):
         srcroot = self._case.get_value("SRCROOT")
@@ -189,7 +219,67 @@ class RCS(SystemTestsCommon):
             "(dividing specified pelayout among # instances)."
         )
         # validate the configuration early, so a bad rcs_config.json fails at setup
-        self._rcs_config()
+        cfg = self._rcs_config()
+        self._apply_case_changes(cfg)
+
+    # ----------------------------------------------------------------------------------------------
+    # Validation-case changes, applied once namelist_scream.xml exists
+    # ----------------------------------------------------------------------------------------------
+    def _atm_cmd(self, tool, args):
+        """Run atmquery or atmchange in CASEROOT and return its stdout."""
+        caseroot = self._case.get_value("CASEROOT")
+        script = Path(self._case.get_value("SRCROOT")) / "components" / "eamxx" / "scripts" / tool
+        cmd = " ".join([str(script)] + [f"'{a}'" for a in args])
+        return CIME.utils.run_cmd_no_fail(cmd, from_dir=caseroot).strip()
+
+    def _apply_case_changes(self, cfg):
+        """Check required processes, then apply param_scale, proc_move and atmchanges."""
+        if not any(cfg[k] for k in ("requires_procs", "param_scale", "proc_move",
+                                    "proc_remove", "atmchanges")):
+            return
+        perts = self._import_sibling("rcs_perts")
+        caseroot = Path(self._case.get_value("CASEROOT"))
+        nml = caseroot / "namelist_scream.xml"
+        expect(nml.is_file(), f"{nml} not found after case.setup")
+
+        present = perts.procs_in_namelist(nml.read_text(encoding="utf-8"))
+        missing = sorted(set(cfg["requires_procs"]) - present)
+        expect(
+            not missing,
+            f"{NOT_APPLICABLE_MARKER}: this case needs atm processes {missing}, which are not "
+            f"in this compset's process tree {sorted(present)}",
+        )
+
+        # atmchange edits env_run.xml (the change buffer); flush first and re-read after, so
+        # this Case object neither clobbers nor misses those edits
+        self._case.flush()
+        log = []
+        for name, factor in sorted(cfg["param_scale"].items()):
+            old = self._atm_cmd("atmquery", ["--value", name])
+            new = perts.scaled_value(old, factor)
+            self._atm_cmd("atmchange", [f"{name}={new}"])
+            now = self._atm_cmd("atmquery", ["--value", name])
+            expect(float(factor) == 1.0 or float(now) != float(old),
+                   f"{name} did not change: {old} -> {now} (factor {factor})")
+            log.append(f"{name}: {old} -> {now}")
+        for move in cfg["proc_move"]:
+            key = f"{move['group']}::atm_procs_list"
+            old = perts.parse_proc_list(self._atm_cmd("atmquery", ["--value", key]))
+            new = perts.move_proc(old, move["proc"], move["after"])
+            self._atm_cmd("atmchange", [f"{key}={','.join(new)}"])
+            log.append(f"{key}: {','.join(old)} -> {','.join(new)}")
+        for rm in cfg["proc_remove"]:
+            key = f"{rm['group']}::atm_procs_list"
+            old = perts.parse_proc_list(self._atm_cmd("atmquery", ["--value", key]))
+            expect(rm["proc"] in old, f"{rm['proc']} is not in {key} = {old}")
+            new = [p for p in old if p != rm["proc"]]
+            self._atm_cmd("atmchange", [f"{key}={','.join(new)}"])
+            log.append(f"{key}: {','.join(old)} -> {','.join(new)}")
+        for change in cfg["atmchanges"]:
+            self._atm_cmd("atmchange", [change])
+            log.append(f"atmchange {change}")
+        self._case.read_xml()
+        append_testlog("RCS validation changes:\n  " + "\n  ".join(log), self._orig_caseroot)
 
     def run_phase(self):
         """Run one ensemble per season (seasonal) or one 12-month ensemble (pooled)."""
@@ -203,10 +293,12 @@ class RCS(SystemTestsCommon):
 
         role = self._role()
         git_hash = self._git_hash()
+        salt = self._seed_salt(cfg)
         seed_log = {
             "design": cfg["design"],
             "role": role,
             "git_hash": git_hash,
+            "salt": salt,
             "seed_scheme": cfg["seed_scheme"],
             "seeds": {},
         }
@@ -214,7 +306,7 @@ class RCS(SystemTestsCommon):
         def seeds_for(tag):
             if cfg["seed_scheme"] == "index":
                 return {i: i for i in range(1, n_inst + 1)}
-            return perts.ensemble_seeds(git_hash, role, tag, n_inst)
+            return perts.ensemble_seeds(git_hash, role, tag, n_inst, salt)
 
         if cfg["design"] == "pooled":
             self._case.set_value("STOP_OPTION", "nmonths")
@@ -334,7 +426,11 @@ class RCS(SystemTestsCommon):
         run_dir = self._case.get_value("RUNDIR")
         baseline_root = Path(self._case.get_value("BASELINE_ROOT"))
         basecmp_case = self._case.get_value("BASECMP_CASE")
+        if cfg["baseline_testmod"]:
+            perts = self._import_sibling("rcs_perts")
+            basecmp_case = perts.swap_testmods(basecmp_case, cfg["baseline_testmod"])
         base_dir = baseline_root / basecmp_case
+        expect(base_dir.is_dir(), f"Baseline directory {base_dir} does not exist")
 
         # note be extra safe and import whole file
         # because we want to avoid import errors of needed pkgs

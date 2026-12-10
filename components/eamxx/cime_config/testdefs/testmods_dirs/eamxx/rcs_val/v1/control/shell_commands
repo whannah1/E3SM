@@ -1,0 +1,10 @@
+#!/bin/bash
+# Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
+# Shared baseline ensemble for the v1 family; generated, never compared.
+
+cat > rcs_config.json <<'RCS_VAL_EOF'
+{
+ "salt_with_testid": true,
+ "baseline_testmod": "eamxx-rcs_val-v1-control"
+}
+RCS_VAL_EOF

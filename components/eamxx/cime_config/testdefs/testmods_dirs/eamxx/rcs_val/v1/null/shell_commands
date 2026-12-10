@@ -1,0 +1,7 @@
+#!/bin/bash
+# Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
+# No change. Same config as the control with disjoint seeds.
+
+cat > rcs_config_case.json <<'RCS_VAL_EOF'
+{}
+RCS_VAL_EOF

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
+# TMS removed from mac_aero_mic. Land surface stress changes, so near-surface fields should shift.
+
+cat > rcs_config_case.json <<'RCS_VAL_EOF'
+{
+ "proc_remove": [
+  {
+   "group": "mac_aero_mic",
+   "proc": "tms"
+  }
+ ],
+ "requires_procs": [
+  "tms"
+ ]
+}
+RCS_VAL_EOF

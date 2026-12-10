@@ -728,6 +728,55 @@ _TESTS = {
             )
     },
 
+    # RCS validation suite: cases with known expected outcomes for the RCS test itself.
+    # Generated from components/eamxx/cime_config/testdefs/testmods_dirs/eamxx/rcs_val/manifest.json.
+    # Run the controls with -g first, then the cases with -c against the same baseline name;
+    # components/eamxx/scripts/rcs-validate launch does both and scores the result.
+    "e3sm_rcs_validation_controls" : {
+        "time"  : "01:00:00",
+        "tests" : (
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-control",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010xx-BETA.eamxx-rcs_val-beta-control",
+            )
+    },
+
+    "e3sm_rcs_validation" : {
+        "time"  : "01:00:00",
+        "tests" : (
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-null",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_max_total_ni",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_autoconversion_prefactor",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_autoconversion_qc_exponent",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_autoconversion_nc_exponent",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_autoconversion_radius",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_accretion_prefactor",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_accretion_qc_exponent",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_rain_selfcollection_prefactor",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_spa_ccn_to_nc_factor",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_cldliq_to_ice_collection_factor",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_max_rime_rho",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_immersion_freezing_exponent",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_deposition_nucleation_exponent",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_p3_ice_sedimentation_factor",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_shoc_lambda_slope",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_shoc_thl2tune",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_shoc_length_fac",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_shoc_c_diag_3rd_mom",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_shoc_coeff_kh",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-roundoff_shoc_coeff_km",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-pe_layout",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-tms_off",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-tms_x0p99",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-tms_x0p95",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-tms_x0p9",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-tms_x0p5",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rcs_val-v1-tms_x0",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010xx-BETA.eamxx-rcs_val-beta-null",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010xx-BETA.eamxx-rcs_val-beta-gwd_off",
+            "RCS_Vmct_C32.ne4pg2_ne4pg2.F2010xx-BETA.eamxx-rcs_val-beta-zm_after_mam",
+            )
+    },
+
     "e3sm_eamxx_mam4xx_lowres" : {
         "time"  : "01:00:00",
         "tests" : (

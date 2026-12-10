@@ -1,0 +1,14 @@
+#!/bin/bash
+# Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
+# Shared baseline ensemble for the beta family (has ZM and GW).
+
+cat > rcs_config.json <<'RCS_VAL_EOF'
+{
+ "salt_with_testid": true,
+ "baseline_testmod": "eamxx-rcs_val-beta-control",
+ "requires_procs": [
+  "gw",
+  "zm"
+ ]
+}
+RCS_VAL_EOF
