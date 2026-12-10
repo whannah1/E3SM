@@ -95,13 +95,23 @@ def _json_heredoc(filename, payload):
     return f"cat > {filename} <<'RCS_VAL_EOF'\n{body}\nRCS_VAL_EOF\n"
 
 
-def gen_testmods(manifest, root=RCS_VAL_DIR):
-    """Write <root>/<family>/<case>/{include_user_mods,shell_commands}; returns paths written."""
+def case_dir_rel(manifest, case):
+    """
+    Testmod directory of a case, relative to testmods_dirs.
+
+    The testmods name maps to a path by CIME's rule (single hyphen = path separator), so
+    'eamxx-rcs_val-tms_off' lives in eamxx/rcs_val/tms_off.
+    """
+    return os.path.join(*case_testmods(manifest, case).split("-"))
+
+
+def gen_testmods(manifest, root=TESTMODS_ROOT):
+    """Write each case's {include_user_mods,shell_commands} under root; returns paths written."""
     written = []
     controls = {c["family"]: c for c in manifest["cases"] if c["expect"] == "control"}
     for case in manifest["cases"]:
         fam = manifest["families"][case["family"]]
-        case_dir = os.path.join(root, case["family"], case["name"])
+        case_dir = os.path.join(root, case_dir_rel(manifest, case))
         os.makedirs(case_dir, exist_ok=True)
 
         header = (
@@ -111,7 +121,7 @@ def gen_testmods(manifest, root=RCS_VAL_DIR):
             f"# {case['description']}\n\n"
         )
         if case["expect"] == "control":
-            include = "../../../perturb\n"
+            include = os.path.relpath(os.path.join(root, "eamxx", "perturb"), case_dir) + "\n"
             cfg = {
                 "salt_with_testid": True,
                 "baseline_testmod": f"{fam['testmods_prefix']}-control",
@@ -121,10 +131,10 @@ def gen_testmods(manifest, root=RCS_VAL_DIR):
                 cfg["requires_procs"] = reqs
             body = _json_heredoc("rcs_config.json", cfg)
         else:
-            include = "../control\n"
+            control_dir = os.path.join(root, case_dir_rel(manifest, controls[case["family"]]))
+            include = os.path.relpath(control_dir, case_dir) + "\n"
             cfg = dict(case.get("config", {}))
-            reqs = sorted(set(case.get("requires", []))
-                          | set(controls[case["family"]].get("requires", [])))
+            reqs = sorted(set(case.get("requires", [])) | set(fam.get("requires", [])))
             if reqs:
                 cfg["requires_procs"] = reqs
             body = _json_heredoc("rcs_config_case.json", cfg)

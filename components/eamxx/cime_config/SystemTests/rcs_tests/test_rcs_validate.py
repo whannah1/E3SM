@@ -32,9 +32,9 @@ def fixture_manifest():
 def test_generated_testmods_match_committed(manifest, tmp_path):
     rcs_validate.gen_testmods(manifest, root=str(tmp_path))
     for case in manifest["cases"]:
-        rel = os.path.join(case["family"], case["name"])
+        rel = rcs_validate.case_dir_rel(manifest, case)
         for fname in ("include_user_mods", "shell_commands"):
-            committed = os.path.join(rcs_validate.RCS_VAL_DIR, rel, fname)
+            committed = os.path.join(rcs_validate.TESTMODS_ROOT, rel, fname)
             assert filecmp.cmp(committed, str(tmp_path / rel / fname), shallow=False), (
                 f"{rel}/{fname} is stale; run rcs-validate gen-testmods"
             )
@@ -111,11 +111,11 @@ def test_zm_swap_order():
 
 
 def test_swap_testmods():
-    old = ("rcs_val_x/RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.pm-gpu_gnugpu."
-           "eamxx-rcs_val-v1-tms_off")
-    new = rcs_perts.swap_testmods(old, "eamxx-rcs_val-v1-control")
-    assert new == ("rcs_val_x/RCS_Vmct_C32.ne4pg2_ne4pg2.F2010-SCREAMv1.pm-gpu_gnugpu."
-                   "eamxx-rcs_val-v1-control")
+    old = ("rcs_val_x/RCS_Vmct_C32.ne4pg2_ne4pg2.F2010xx-BETA.pm-gpu_gnugpu."
+           "eamxx-rcs_val-tms_off")
+    new = rcs_perts.swap_testmods(old, "eamxx-rcs_val-control")
+    assert new == ("rcs_val_x/RCS_Vmct_C32.ne4pg2_ne4pg2.F2010xx-BETA.pm-gpu_gnugpu."
+                   "eamxx-rcs_val-control")
 
 
 def test_salt_changes_seeds_but_empty_salt_does_not():
@@ -145,6 +145,9 @@ def test_classify():
     assert rcs_validate.classify(p(_status("t", run="FAIL", baseline=None))) == "ERROR"
     assert rcs_validate.classify(p(_status("t", baseline=None))) == "PEND"
     assert rcs_validate.classify({"SETUP": "FAIL"}, "ERROR: RCS_VAL_NOT_APPLICABLE: x") == "N/A"
+    # A comparison that raised is a crash, not a verdict
+    crashed = _status("t", baseline=None) + "FAIL t BASELINE exception\n"
+    assert rcs_validate.classify(p(crashed)) == "ERROR"
 
 
 def test_scorecard_counts(manifest, tmp_path):
@@ -152,15 +155,16 @@ def test_scorecard_counts(manifest, tmp_path):
         case = next(c for c in manifest["cases"]
                     if c["name"] == case_name and c["family"] == family)
         tname = rcs_validate.test_name(manifest, case, "ne4pg2_ne4pg2", 32, "m", "c")
-        d = tmp_path / f"{tname}.{tid}"
+        # CIME inserts .C (compare) before the test id
+        d = tmp_path / f"{tname}.C.{tid}"
         d.mkdir()
         (d / "TestStatus").write_text(_status(tname, baseline=baseline))
 
     for tid, null_res, tms_res in (("r1", "PASS", "FAIL"), ("r2", "FAIL", "FAIL"),
                                    ("r3", "PASS", "PASS")):
-        write("null", "v1", tid, null_res)
-        write("tms_off", "v1", tid, tms_res)
-        write("tms_x0p5", "v1", tid, "FAIL")
+        write("null", "eamxx", tid, null_res)
+        write("tms_off", "eamxx", tid, tms_res)
+        write("tms_x0p5", "eamxx", tid, "FAIL")
     outcomes = rcs_validate.collect_outcomes(manifest, str(tmp_path), ["r1", "r2", "r3"])
     text = rcs_validate.scorecard(manifest, outcomes, ["r1", "r2", "r3"])
     assert "False-alarm rate (must-pass cases): 1/3" in text

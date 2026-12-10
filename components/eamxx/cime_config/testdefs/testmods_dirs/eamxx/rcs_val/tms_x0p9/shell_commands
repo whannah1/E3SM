@@ -1,0 +1,16 @@
+#!/bin/bash
+# Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
+# tms::drag_scaling_factor scaled by 0.9 relative to its compset default (0.1 in F2010xx-BETA).
+
+cat > rcs_config_case.json <<'RCS_VAL_EOF'
+{
+ "param_scale": {
+  "tms::drag_scaling_factor": 0.9
+ },
+ "requires_procs": [
+  "gw",
+  "tms",
+  "zm"
+ ]
+}
+RCS_VAL_EOF

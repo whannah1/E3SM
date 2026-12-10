@@ -1,0 +1,16 @@
+#!/bin/bash
+# Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
+# Half the MPI tasks per instance (or 2 if it was 1). Changes the decomposition only.
+
+cat > rcs_config_case.json <<'RCS_VAL_EOF'
+{
+ "requires_procs": [
+  "gw",
+  "zm"
+ ]
+}
+RCS_VAL_EOF
+
+n=$(./xmlquery --value NTASKS_ATM)
+if [ "$n" -gt 1 ]; then n2=$((n / 2)); else n2=2; fi
+./xmlchange NTASKS=$n2

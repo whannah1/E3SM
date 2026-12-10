@@ -1,0 +1,16 @@
+#!/bin/bash
+# Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
+# p3::deposition_nucleation_exponent scaled by 1+1e-14 (round-off level).
+
+cat > rcs_config_case.json <<'RCS_VAL_EOF'
+{
+ "param_scale": {
+  "p3::deposition_nucleation_exponent": 1.00000000000001
+ },
+ "requires_procs": [
+  "gw",
+  "p3",
+  "zm"
+ ]
+}
+RCS_VAL_EOF
