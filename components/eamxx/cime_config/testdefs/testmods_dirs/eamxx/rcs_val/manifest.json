@@ -341,82 +341,82 @@
    }
   },
   {
-   "name": "tms_x0p99",
+   "name": "autoconv_x0p99",
    "family": "eamxx",
    "expect": "graded",
-   "ladder": "tms",
+   "ladder": "p3_autoconversion",
    "level": 0.99,
-   "description": "tms::drag_scaling_factor scaled by 0.99 relative to its compset default (0.1 in F2010xx-BETA).",
+   "description": "p3::autoconversion_prefactor scaled by 0.99. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
    "requires": [
-    "tms"
+    "p3"
    ],
    "config": {
     "param_scale": {
-     "tms::drag_scaling_factor": 0.99
+     "p3::autoconversion_prefactor": 0.99
     }
    }
   },
   {
-   "name": "tms_x0p95",
+   "name": "autoconv_x0p95",
    "family": "eamxx",
    "expect": "graded",
-   "ladder": "tms",
+   "ladder": "p3_autoconversion",
    "level": 0.95,
-   "description": "tms::drag_scaling_factor scaled by 0.95 relative to its compset default (0.1 in F2010xx-BETA).",
+   "description": "p3::autoconversion_prefactor scaled by 0.95. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
    "requires": [
-    "tms"
+    "p3"
    ],
    "config": {
     "param_scale": {
-     "tms::drag_scaling_factor": 0.95
+     "p3::autoconversion_prefactor": 0.95
     }
    }
   },
   {
-   "name": "tms_x0p9",
+   "name": "autoconv_x0p9",
    "family": "eamxx",
    "expect": "graded",
-   "ladder": "tms",
+   "ladder": "p3_autoconversion",
    "level": 0.9,
-   "description": "tms::drag_scaling_factor scaled by 0.9 relative to its compset default (0.1 in F2010xx-BETA).",
+   "description": "p3::autoconversion_prefactor scaled by 0.9. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
    "requires": [
-    "tms"
+    "p3"
    ],
    "config": {
     "param_scale": {
-     "tms::drag_scaling_factor": 0.9
+     "p3::autoconversion_prefactor": 0.9
     }
    }
   },
   {
-   "name": "tms_x0p5",
+   "name": "autoconv_x0p8",
    "family": "eamxx",
    "expect": "graded",
-   "ladder": "tms",
-   "level": 0.5,
-   "description": "tms::drag_scaling_factor scaled by 0.5 relative to its compset default (0.1 in F2010xx-BETA).",
+   "ladder": "p3_autoconversion",
+   "level": 0.8,
+   "description": "p3::autoconversion_prefactor scaled by 0.8. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
    "requires": [
-    "tms"
+    "p3"
    ],
    "config": {
     "param_scale": {
-     "tms::drag_scaling_factor": 0.5
+     "p3::autoconversion_prefactor": 0.8
     }
    }
   },
   {
-   "name": "tms_x0",
+   "name": "autoconv_x0p5",
    "family": "eamxx",
    "expect": "fail",
-   "ladder": "tms",
-   "level": 0.0,
-   "description": "tms::drag_scaling_factor scaled by 0.0 relative to its compset default (0.1 in F2010xx-BETA).",
+   "ladder": "p3_autoconversion",
+   "level": 0.5,
+   "description": "p3::autoconversion_prefactor scaled by 0.5. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
    "requires": [
-    "tms"
+    "p3"
    ],
    "config": {
     "param_scale": {
-     "tms::drag_scaling_factor": 0.0
+     "p3::autoconversion_prefactor": 0.5
     }
    }
   },

@@ -54,7 +54,7 @@ def test_expected_case_counts(manifest):
     roundoff = [n for n in by_expect["pass"] if n.startswith("roundoff_")]
     assert len(roundoff) == 20
     assert "pe_layout" in by_expect["pass"]
-    assert {"tms_off", "tms_x0"} <= set(by_expect["fail"])
+    assert {"tms_off", "autoconv_x0p5"} <= set(by_expect["fail"])
     assert {"gwd_off", "zm_after_mam"} <= set(by_expect["info"])
 
 
@@ -164,9 +164,9 @@ def test_scorecard_counts(manifest, tmp_path):
                                    ("r3", "PASS", "PASS")):
         write("null", "eamxx", tid, null_res)
         write("tms_off", "eamxx", tid, tms_res)
-        write("tms_x0p5", "eamxx", tid, "FAIL")
+        write("autoconv_x0p5", "eamxx", tid, "FAIL")
     outcomes = rcs_validate.collect_outcomes(manifest, str(tmp_path), ["r1", "r2", "r3"])
     text = rcs_validate.scorecard(manifest, outcomes, ["r1", "r2", "r3"])
     assert "False-alarm rate (must-pass cases): 1/3" in text
     assert re.search(r"Miss rate \(must-fail cases\): +1/3", text)
-    assert "tms x0.5   3/3" in text
+    assert "p3_autoconversion x0.5   3/3" in text

@@ -1,15 +1,15 @@
 #!/bin/bash
 # Generated from rcs_val/manifest.json by rcs_validate.py gen-testmods; edit the manifest, not this file.
-# tms::drag_scaling_factor scaled by 0.9 relative to its compset default (0.1 in F2010xx-BETA).
+# p3::autoconversion_prefactor scaled by 0.9. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.
 
 cat > rcs_config_case.json <<'RCS_VAL_EOF'
 {
  "param_scale": {
-  "tms::drag_scaling_factor": 0.9
+  "p3::autoconversion_prefactor": 0.9
  },
  "requires_procs": [
   "gw",
-  "tms",
+  "p3",
   "zm"
  ]
 }
