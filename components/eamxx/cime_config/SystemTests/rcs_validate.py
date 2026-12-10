@@ -244,7 +244,6 @@ def scorecard(manifest, outcomes, test_ids):
     lines += [head, "-" * len(head)]
 
     totals = defaultdict(lambda: [0, 0])
-    ladder = defaultdict(lambda: [0, 0])
     for case in cases:
         key = (case["family"], case["name"])
         res = outcomes.get(key, {})
@@ -260,9 +259,6 @@ def scorecard(manifest, outcomes, test_ids):
                      + f"   {n_fail}/{len(scored)}")
         totals[case["expect"]][0] += n_fail
         totals[case["expect"]][1] += len(scored)
-        if case.get("ladder"):
-            ladder[(case["ladder"], case["level"])][0] += n_fail
-            ladder[(case["ladder"], case["level"])][1] += len(scored)
 
     lines += ["",
               "'!' marks a false alarm (must-pass that failed) or a miss (must-fail that passed)",
@@ -273,10 +269,6 @@ def scorecard(manifest, outcomes, test_ids):
                  + (f" = {fa / n_pass:.3f}" if n_pass else ""))
     lines.append(f"Miss rate (must-fail cases):        {n_fail_cases - hit}/{n_fail_cases}"
                  + (f" = {(n_fail_cases - hit) / n_fail_cases:.3f}" if n_fail_cases else ""))
-    if ladder:
-        lines += ["", "Ladders (FAIL fraction by level):"]
-        for (name, level), (nf, n) in sorted(ladder.items(), key=lambda kv: (kv[0][0], -kv[0][1])):
-            lines.append(f"  {name} x{level:<5g} {nf}/{n}")
     return "\n".join(lines)
 
 

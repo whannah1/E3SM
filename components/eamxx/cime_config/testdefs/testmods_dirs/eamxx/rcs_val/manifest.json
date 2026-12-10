@@ -15,7 +15,6 @@
   "control": "generates the family baseline",
   "pass": "must pass; a FAIL is a false alarm",
   "fail": "must fail; a PASS is a miss",
-  "graded": "one step of a ladder; the FAIL fraction should rise with the size of the change",
   "info": "outcome not known in advance; reported, not scored"
  },
  "swap_whitelist_note": "Process-order cases are curated, one testmod each, because some swaps break the model on the first step. Add a swap only after it has run.",
@@ -341,76 +340,10 @@
    }
   },
   {
-   "name": "autoconv_x0p99",
-   "family": "eamxx",
-   "expect": "graded",
-   "ladder": "p3_autoconversion",
-   "level": 0.99,
-   "description": "p3::autoconversion_prefactor scaled by 0.99. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
-   "requires": [
-    "p3"
-   ],
-   "config": {
-    "param_scale": {
-     "p3::autoconversion_prefactor": 0.99
-    }
-   }
-  },
-  {
-   "name": "autoconv_x0p95",
-   "family": "eamxx",
-   "expect": "graded",
-   "ladder": "p3_autoconversion",
-   "level": 0.95,
-   "description": "p3::autoconversion_prefactor scaled by 0.95. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
-   "requires": [
-    "p3"
-   ],
-   "config": {
-    "param_scale": {
-     "p3::autoconversion_prefactor": 0.95
-    }
-   }
-  },
-  {
-   "name": "autoconv_x0p9",
-   "family": "eamxx",
-   "expect": "graded",
-   "ladder": "p3_autoconversion",
-   "level": 0.9,
-   "description": "p3::autoconversion_prefactor scaled by 0.9. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
-   "requires": [
-    "p3"
-   ],
-   "config": {
-    "param_scale": {
-     "p3::autoconversion_prefactor": 0.9
-    }
-   }
-  },
-  {
-   "name": "autoconv_x0p8",
-   "family": "eamxx",
-   "expect": "graded",
-   "ladder": "p3_autoconversion",
-   "level": 0.8,
-   "description": "p3::autoconversion_prefactor scaled by 0.8. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
-   "requires": [
-    "p3"
-   ],
-   "config": {
-    "param_scale": {
-     "p3::autoconversion_prefactor": 0.8
-    }
-   }
-  },
-  {
    "name": "autoconv_x0p5",
    "family": "eamxx",
    "expect": "fail",
-   "ladder": "p3_autoconversion",
-   "level": 0.5,
-   "description": "p3::autoconversion_prefactor scaled by 0.5. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing, monotonically in the factor.",
+   "description": "p3::autoconversion_prefactor halved. Slower warm-rain autoconversion raises liquid water path and shortwave cloud forcing.",
    "requires": [
     "p3"
    ],
