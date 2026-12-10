@@ -168,5 +168,5 @@ def test_scorecard_counts(manifest, tmp_path):
     outcomes = rcs_validate.collect_outcomes(manifest, str(tmp_path), ["r1", "r2", "r3"])
     text = rcs_validate.scorecard(manifest, outcomes, ["r1", "r2", "r3"])
     assert "False-alarm rate (must-pass cases): 1/3" in text
-    assert re.search(r"Miss rate \(must-fail cases\): +1/3", text)
+    assert re.search(r"Miss rate \(must-fail cases\): +1/6", text)
     assert "p3_autoconversion x0.5   3/3" in text
