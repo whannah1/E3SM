@@ -324,6 +324,8 @@ be lost if SCREAM_HACK_XML is not enabled.
       <cape_threshold     type="real"    doc="ZM CAPE threshold [J/kg](traditionally zero
                                               w/ trig_dcape, or 70 otherwise)"           >0.</cape_threshold>
       <dcape_threshold    type="real"    doc="ZM DCAPE threshold [J/kg/s]"               >0.</dcape_threshold>
+      <closure_z02        type="logical" doc="ZM flag to use the Zhang (2002) free-tropospheric quasi-equilibrium closure instead of ZM95 CAPE relaxation (experimental)">false</closure_z02>
+      <tau_z02            type="real"    doc="ZM relaxation time scale for the Z02 closure [s], values at or below dt give strict quasi-equilibrium">0.</tau_z02>
       <!-- MCSP -->
       <mcsp_enabled        type="logical" doc="ZM flag to enable MCSP in ZM"    >true</mcsp_enabled>
       <mcsp_t_coeff        type="real"    doc="MCSP temperature coefficient"    >0.3</mcsp_t_coeff>

@@ -192,6 +192,10 @@ struct Functions {
       no_deep_pbl         = params.get<bool>("no_deep_pbl",         false);
       cape_threshold      = params.get<Real>("cape_threshold",      ZMC::cape_threshold);
       dcape_threshold     = params.get<Real>("dcape_threshold",     ZMC::dcape_threshold);
+      closure_z02         = params.get<bool>("closure_z02",         false);
+      tau_z02             = params.get<Real>("tau_z02",             0);
+      EKAT_REQUIRE_MSG(tau_z02 >= 0,
+        "Error! ZmRuntimeOpt: tau_z02 must be >= 0 (0 gives the strict Z02 quasi-equilibrium).\n");
       // ZM micro parameters
       zm_microp           = params.get<bool>("zm_microp",           false);
       old_snow            = params.get<bool>("old_snow",            true);
@@ -331,6 +335,8 @@ struct Functions {
       os << indent << "no_deep_pbl     : " << no_deep_pbl    << "\n";
       os << indent << "cape_threshold  : " << cape_threshold << "\n";
       os << indent << "dcape_threshold : " << dcape_threshold<< "\n";
+      os << indent << "closure_z02     : " << closure_z02    << "\n";
+      os << indent << "tau_z02         : " << tau_z02        << "\n";
       // ZM micro parameters
       os << indent << "zm_microp       : " << zm_microp      << "\n";
       os << indent << "old_snow        : " << old_snow       << "\n";
@@ -475,6 +481,8 @@ struct Functions {
     bool no_deep_pbl;       // flag to eliminate deep convection within PBL
     Real cape_threshold;    // CAPE threshold for trigger condition
     Real dcape_threshold;   // DCAPE threshold for trigger condition
+    bool closure_z02;       // use the free-tropospheric quasi-equilibrium closure of Zhang (2002) instead of ZM95 CAPE relaxation
+    Real tau_z02;           // relaxation time scale for the Z02 closure [s] (values <= dt give strict quasi-equilibrium)
     bool apply_detr_tend;
     // ZM micro parameters
     bool zm_microp;         // switch for convective microphysics
@@ -1063,7 +1071,9 @@ struct Functions {
     const uview_2d<Real>& rprd, // rain production rate                    [kg/kg/s][ncol,pver]
     const uview_2d<Real>& dlf, // detrainment rate of cloud liquid water  [kg/kg/s][ncol,pver]
     Int& ktm, // highest cloud-top level index over active columns
-    Int& kbm); // highest cloud-base level index over active columns
+    Int& kbm, // highest cloud-base level index over active columns
+    // Input/Output (only used with closure_z02)
+    const uview_1d<Real>& z02_reservoir = uview_1d<Real>()); // unconsumed env. CAPE generation [J/kg] [ncol]
 
   KOKKOS_FUNCTION
   static void zm_conv_evap(
@@ -1241,6 +1251,35 @@ struct Functions {
     const Real& cape, // convective available potential energy
     // Outputs
     Real& cld_base_mass_flux); // cloud base mass flux
+
+  KOKKOS_FUNCTION
+  static void zm_closure_z02_env_rate(
+    // Inputs
+    const MemberType& team,
+    const Workspace& workspace,
+    const Int& pver, // number of mid-point vertical levels
+    const Int& msg, // number of levels to ignore at model top
+    const Int& lel, // index of equilibrium level
+    const Int& cldtop_klev, // top of updraft
+    const Int& mx, // base of updraft (launch level)
+    const uview_1d<const Real>& p_int, // interface pressure (mb)
+    const uview_1d<const Real>& p_del, // pressure thickness of layers (mb)
+    const uview_1d<const Real>& t_mid, // ambient temperature
+    const uview_1d<const Real>& s_mid, // ambient dry static energy (normalized)
+    const uview_1d<const Real>& q_mid, // ambient specific humidity
+    const uview_1d<const Real>& ql, // ambient liquid water
+    const uview_1d<const Real>& s_int, // env. normalized dry static energy at intrfcs
+    const uview_1d<const Real>& q_int, // environment specific humidity at interfaces
+    const uview_1d<const Real>& s_upd, // updraft dry static energy (normalized)
+    const uview_1d<const Real>& q_upd, // updraft specific humidity
+    const uview_1d<const Real>& mflx_net, // net convective mass flux
+    const uview_1d<const Real>& detr_up, // detrainment from updraft
+    const uview_1d<const Real>& mflx_up, // updraft mass flux
+    const uview_1d<const Real>& mflx_dn, // dndraft mass flux
+    const uview_1d<const Real>& q_dnd, // dndraft specific humidity
+    const uview_1d<const Real>& s_dnd, // dndraft dry static energy
+    // Outputs
+    Real& dadt_env); // environmental CAPE change per unit cloud base mass flux (Z02 eq 8, -k)
 
   KOKKOS_FUNCTION
   static void zm_calc_output_tend(

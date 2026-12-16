@@ -67,7 +67,8 @@ void Functions<S,D>::zm_conv_main(
   const uview_2d<Real>& rprd,
   const uview_2d<Real>& dlf,
   Int& ktm,
-  Int& kbm)
+  Int& kbm,
+  const uview_1d<Real>& z02_reservoir)
 {
   //----------------------------------------------------------------------------
   // Purpose: Main driver for Zhang-McFarlane convection scheme
@@ -120,7 +121,9 @@ void Functions<S,D>::zm_conv_main(
     q_mx           ("q_mx",            ncol),
     t_mx           ("t_mx",            ncol),
     q_mx_m1        ("q_mx_m1",         ncol),
-    t_mx_m1        ("t_mx_m1",         ncol);
+    t_mx_m1        ("t_mx_m1",         ncol),
+    z02_e_pred     ("z02_e_pred",      ncol),
+    z02_dadt_env   ("z02_dadt_env",    ncol);
   view_1d<Int>
     pbl_top        ("pbl_top",         ncol),
     lcl            ("lcl",             ncol),
@@ -255,7 +258,14 @@ void Functions<S,D>::zm_conv_main(
   // Skip columns where cape <= cape_threshold_loc since they cannot trigger convection
   //============================================================================
   const Real cape_threshold_loc = runtime_opt.cape_threshold;
-  const bool use_dcape_trigger = runtime_opt.trig_dcape && !is_first_step;
+  // the Z02 closure replaces the dCAPE trigger with its own trigger (see Kernel 3b)
+  const bool use_z02 = runtime_opt.closure_z02 && !is_first_step;
+  const bool use_dcape_trigger = runtime_opt.trig_dcape && !is_first_step && !use_z02;
+  EKAT_REQUIRE_MSG(!runtime_opt.closure_z02 || z02_reservoir.extent(0) >= static_cast<size_t>(ncol),
+    "Error! zm_conv_main: closure_z02 requires the z02_reservoir view.\n");
+  // relaxation time scale for the Z02 closure; tau_z02 <= dt is strict quasi-equilibrium
+  const bool z02_strict = (runtime_opt.tau_z02 <= time_step);
+  const Real z02_tau    = z02_strict ? time_step : runtime_opt.tau_z02;
 
   if (use_dcape_trigger) {
     start_timer("EAMxx::zm::main::dcape");
@@ -292,12 +302,56 @@ void Functions<S,D>::zm_conv_main(
   }
 
   //============================================================================
+  // Kernel 3b: Z02 closure - CAPE change from the non-ZM change of the
+  // environmental virtual temperature above the launch level (Zhang 2002, the
+  // numerator of eq 8), using the state saved after ZM on the previous step:
+  //
+  //   dAe_ls = -Rd * int_{pt}^{pb} (Tv - Tv_star)/dt dlnp
+  //
+  // This replaces dcape for the trigger and in the output. The non-ZM
+  // generation is accumulated in z02_reservoir [J/kg] and consumed over
+  // tau_z02 in the closure (Kernel 7). With strict quasi-equilibrium the
+  // reservoir is always empty at the start of the step, so e_pred = dAe_ls*dt.
+  //============================================================================
+  if (use_z02) {
+    start_timer("EAMxx::zm::main::z02");
+    Kokkos::parallel_for("zm_conv_main_z02_dae", policy, KOKKOS_LAMBDA(const MemberType& team) {
+      const Int i = team.league_rank();
+      constexpr Real Rair = PC::Rair.value;
+      constexpr Real zvir = PC::ZVIR.value;
+      Real sum = 0;
+      if (cape(i) > cape_threshold_loc) {
+        Kokkos::parallel_reduce(Kokkos::TeamVectorRange(team, lel(i), msemax_klev(i)),
+          [&](const Int& k, Real& lsum) {
+            const Real tv_new  = t_mid(i,k)  * (1 + zvir*q_mid(i,k));
+            const Real tv_star = t_star(i,k) * (1 + zvir*q_star(i,k));
+            lsum += (tv_new - tv_star) * std::log(p_int(i,k+1)/p_int(i,k));
+          }, sum);
+      }
+      Kokkos::single(Kokkos::PerTeam(team), [&]() {
+        if (cape(i) > cape_threshold_loc) {
+          const Real dae_ls = -Rair * sum / time_step;
+          dcape(i)      = dae_ls;
+          z02_e_pred(i) = (z02_strict ? Real(0) : z02_reservoir(i)) + dae_ls * time_step;
+        } else {
+          dcape(i)      = 0;
+          z02_e_pred(i) = 0;
+        }
+      });
+    });
+    Kokkos::fence();
+    stop_timer("EAMxx::zm::main::z02");
+  }
+
+  //============================================================================
   // Host: Determine active columns
   //============================================================================
   int inactive_cnt = 0;
   Kokkos::parallel_reduce("zm_conv_main_active", RangePolicy(0, ncol),
                           KOKKOS_LAMBDA(const Int i, Int& local_inactive) {
-      const bool is_active = use_dcape_trigger
+      const bool is_active = use_z02
+        ? (cape(i) > cape_threshold_loc && z02_e_pred(i)/time_step > runtime_opt.dcape_threshold)
+        : use_dcape_trigger
         ? (cape(i) > cape_threshold_loc && dcape(i) > runtime_opt.dcape_threshold)
         : (cape(i) > cape_threshold_loc);
       active(i) = is_active ? 1 : 0;
@@ -408,6 +462,31 @@ void Functions<S,D>::zm_conv_main(
     const Int i = team.league_rank();
     if (!active(i)) return;
     auto ws = wsm.get_workspace(team);
+    if (use_z02) {
+      // Z02 eq 8 with optional relaxation: mb = -E/(tau*F_e), where F_e is the
+      // environmental CAPE change per unit mb (-k in Z02) and E is the
+      // accumulated non-ZM generation. Strict QE (tau=dt, E=dAe_ls*dt) gives
+      // mb = -dAe_ls/F_e exactly as in Z02.
+      zm_closure_z02_env_rate(team, ws, pver, msg,
+               lel(i), cldtop_klev(i), msemax_klev(i),
+               ekat::subview(p_int, i), ekat::subview(p_del, i),
+               ekat::subview(t_mid, i),
+               ekat::subview(s_mid, i), ekat::subview(q_mid, i),
+               ekat::subview(ql, i),
+               ekat::subview(s_int, i), ekat::subview(q_int, i),
+               ekat::subview(s_upd, i), ekat::subview(q_upd, i),
+               ekat::subview(mflx_net, i), ekat::subview(detr_up, i),
+               ekat::subview(mflx_up, i), ekat::subview(mflx_dn, i),
+               ekat::subview(q_dnd, i), ekat::subview(s_dnd, i),
+               z02_dadt_env(i));
+      Kokkos::single(Kokkos::PerTeam(team), [&]() {
+        const Real f_env = z02_dadt_env(i);
+        cld_base_mass_flux(i) = (f_env < 0)
+          ? Kokkos::max(-z02_e_pred(i) / (z02_tau * f_env), Real(0))
+          : Real(0);
+      });
+      return;
+    }
     zm_closure(team, ws, runtime_opt,
                pver, pverp, msg, cape_threshold_loc,
                lcl(i), lel(i), cldtop_klev(i), msemax_klev(i), dsubcld(i),
@@ -480,6 +559,27 @@ void Functions<S,D>::zm_conv_main(
     });
   });
   Kokkos::fence();
+
+  //============================================================================
+  // Z02 closure: update the reservoir of unconsumed non-ZM CAPE generation
+  // using the final (limited) cloud base mass flux. It is emptied where CAPE
+  // is below the threshold, never goes negative, and is not kept at all with
+  // strict quasi-equilibrium.
+  //============================================================================
+  if (runtime_opt.closure_z02) {
+    Kokkos::parallel_for("zm_conv_main_z02_reservoir", RangePolicy(0, ncol),
+      KOKKOS_LAMBDA(const Int i) {
+        if (!use_z02 || z02_strict || cape(i) <= cape_threshold_loc) {
+          z02_reservoir(i) = 0;
+        } else if (active(i)) {
+          z02_reservoir(i) = Kokkos::max(z02_e_pred(i)
+                             + cld_base_mass_flux(i) * z02_dadt_env(i) * time_step, Real(0));
+        } else {
+          z02_reservoir(i) = Kokkos::max(z02_e_pred(i), Real(0));
+        }
+      });
+    Kokkos::fence();
+  }
 
   //============================================================================
   // Host: Compute ktm = min(cldtop_klev) and ktb = min(msemax_klev) across active columns.

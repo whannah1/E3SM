@@ -38,6 +38,8 @@ void Functions<S,D>::zm_opts_init()
   s_zm_opts.no_deep_pbl         = false;
   s_zm_opts.cape_threshold      = ZMC::cape_threshold;
   s_zm_opts.dcape_threshold     = ZMC::dcape_threshold;
+  s_zm_opts.closure_z02         = false;
+  s_zm_opts.tau_z02             = 0;
   // ZM micro parameters
   s_zm_opts.zm_microp           = false;
   s_zm_opts.old_snow            = true;

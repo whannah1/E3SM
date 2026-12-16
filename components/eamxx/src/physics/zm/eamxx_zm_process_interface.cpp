@@ -80,6 +80,15 @@ void ZMDeepConvection::create_requests ()
   add_field<Updated>("zm_t_prev",             scalar3d_mid, K,      grid_name, pack_size);
   add_field<Updated>("zm_q_prev",             scalar3d_mid, kg/kg,  grid_name, pack_size);
 
+  // Z02 closure: unconsumed CAPE generation by non-ZM processes, carried across
+  // steps. Internal (not in the IC file) but restarted, set to zero on initial runs.
+  if (ZMF::s_zm_opts.closure_z02) {
+    FieldIdentifier fid("zm_z02_reservoir",scalar2d,J/kg,grid_name);
+    Field f(fid);
+    f.allocate_view();
+    add_internal_field(f,{"RESTART"});
+  }
+
   // temperature tendency needed for convective GWD scheme
   add_field<Computed>("deep_conv_t_tend",            scalar3d_mid, K/s,    grid_name, pack_size);
 
@@ -127,8 +136,12 @@ void ZMDeepConvection::create_requests ()
 } // ZMDeepConvection::create_requests
 
 /*------------------------------------------------------------------------------------------------*/
-void ZMDeepConvection::initialize_impl (const RunType)
+void ZMDeepConvection::initialize_impl (const RunType run_type)
 {
+  if (ZMF::s_zm_opts.closure_z02 && run_type==RunType::Initial) {
+    get_internal_field("zm_z02_reservoir").deep_copy(0.0);
+  }
+
   // Set property checks for fields in this process
   add_invariant_check<FieldWithinIntervalCheck>(get_field_out("T_mid"),m_grid,100.0,500.0,false);
   add_invariant_check<FieldWithinIntervalCheck>(get_field_out("qv"),m_grid,1e-13,0.2,true);
@@ -203,6 +216,11 @@ void ZMDeepConvection::run_impl (const double dt)
 
   zm_input.t_prev = t_prev;
   zm_input.q_prev = q_prev;
+
+  ZMF::view_1d<Real> z02_reservoir;
+  if (zm_opts.closure_z02) {
+    z02_reservoir = get_internal_field("zm_z02_reservoir").get_view<Real*>();
+  }
 
   if (is_first_step) {
     Kokkos::deep_copy(zm_input.t_prev, zm_input.T_mid);
@@ -432,7 +450,8 @@ void ZMDeepConvection::run_impl (const double dt)
                     zm_output.mflx_dn, zm_output.entr_dn,
                     zm_output.p_del_mb, zm_output.dsubcld,
                     zm_output.ql, zm_output.rliq, zm_output.rain_prod, zm_output.dlf,
-                    zm_output.ktm, zm_output.kbm );
+                    zm_output.ktm, zm_output.kbm,
+                    z02_reservoir );
   stop_timer("EAMxx::zm::main");
 
   //--------------------------------------------------------------------------

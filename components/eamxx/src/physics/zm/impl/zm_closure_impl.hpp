@@ -186,6 +186,104 @@ void Functions<S,D>::zm_closure(
   workspace.template release_many_contiguous<3>({&dtmdt, &dqmdt, &dboydt});
 }
 
+template<typename S, typename D>
+KOKKOS_FUNCTION
+void Functions<S,D>::zm_closure_z02_env_rate(
+  // Inputs
+  const MemberType& team,
+  const Workspace& workspace,
+  const Int& pver,
+  const Int& msg,
+  const Int& lel,
+  const Int& cldtop_klev,
+  const Int& mx,
+  const uview_1d<const Real>& p_int,
+  const uview_1d<const Real>& p_del,
+  const uview_1d<const Real>& t_mid,
+  const uview_1d<const Real>& s_mid,
+  const uview_1d<const Real>& q_mid,
+  const uview_1d<const Real>& ql,
+  const uview_1d<const Real>& s_int,
+  const uview_1d<const Real>& q_int,
+  const uview_1d<const Real>& s_upd,
+  const uview_1d<const Real>& q_upd,
+  const uview_1d<const Real>& mflx_net,
+  const uview_1d<const Real>& detr_up,
+  const uview_1d<const Real>& mflx_up,
+  const uview_1d<const Real>& mflx_dn,
+  const uview_1d<const Real>& q_dnd,
+  const uview_1d<const Real>& s_dnd,
+  // Outputs
+  Real& dadt_env)
+{
+  //----------------------------------------------------------------------------
+  // Purpose: CAPE change per unit cloud base mass flux due only to the
+  //          convective warming and moistening of the environment above the
+  //          launch level, for the free-tropospheric quasi-equilibrium closure
+  //          of Zhang (2002, JGR, eq 8). This is -k in Z02 notation:
+  //
+  //            dadt_env = -Rd * int_{pt}^{pb} (dTv/dt)_cu / mb  dlnp
+  //
+  //          Unlike the ZM95 F computed in zm_closure(), the parcel (subcloud)
+  //          terms are left out, so the parcel only enters through the
+  //          integration limits. The environmental tendencies (dtmdt, dqmdt)
+  //          are the same as in zm_closure(), including downdrafts.
+  //----------------------------------------------------------------------------
+
+  constexpr Real latvap = PC::LatVap.value;
+  constexpr Real cpair  = PC::Cpair.value;
+  constexpr Real Rair   = PC::Rair.value;
+  constexpr Real zvir   = PC::ZVIR.value;
+
+  uview_1d<Real> dtmdt, dqmdt;
+  workspace.template take_many_contiguous_unsafe<2>(
+    {"dtmdt", "dqmdt"},
+    {&dtmdt, &dqmdt});
+
+  Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg, pver), [&](const Int& k) {
+    dtmdt(k) = 0;
+    dqmdt(k) = 0;
+  });
+  team.team_barrier();
+
+  //----------------------------------------------------------------------------
+  // free tropospheric tendencies per unit cloud base mass flux (same as zm_closure)
+  Kokkos::parallel_for(Kokkos::TeamVectorRange(team, msg, pver-1), [&](const Int& k) {
+    if (k == cldtop_klev) {
+      dtmdt(k) = (1/p_del(k))
+                 * (mflx_up(k+1)*(s_upd(k+1) - s_int(k+1) - latvap/cpair*ql(k+1))
+                    + mflx_dn(k+1)*(s_dnd(k+1) - s_int(k+1)));
+      dqmdt(k) = (1/p_del(k))
+                 * (mflx_up(k+1)*(q_upd(k+1) - q_int(k+1) + ql(k+1))
+                    + mflx_dn(k+1)*(q_dnd(k+1) - q_int(k+1)));
+    }
+    if (k > cldtop_klev && k < mx) {
+      dtmdt(k) = (mflx_net(k  )*(s_int(k  ) - s_mid(k))
+                  + mflx_net(k+1)*(s_mid(k  ) - s_int(k+1))) / p_del(k)
+                 - latvap/cpair * detr_up(k)*(ZMC::beta*ql(k) + (1-ZMC::beta)*ql(k+1));
+      dqmdt(k) = (mflx_up(k+1)*(q_upd(k+1) - q_int(k+1) + cpair/latvap*(s_upd(k+1) - s_mid(k)))
+                  - mflx_up(k  )*(q_upd(k  ) - q_int(k  ) + cpair/latvap*(s_upd(k  ) - s_mid(k)))
+                  + mflx_dn(k+1)*(q_dnd(k+1) - q_int(k+1) + cpair/latvap*(s_dnd(k+1) - s_mid(k)))
+                  - mflx_dn(k  )*(q_dnd(k  ) - q_int(k  ) + cpair/latvap*(s_dnd(k  ) - s_mid(k)))) / p_del(k)
+                 + detr_up(k)*(ZMC::beta*ql(k) + (1-ZMC::beta)*ql(k+1));
+    }
+  });
+  team.team_barrier();
+
+  //----------------------------------------------------------------------------
+  // integrate the environmental virtual temperature tendency from lel to mx-1
+  Real sum = 0;
+  Kokkos::parallel_reduce(Kokkos::TeamVectorRange(team, lel, mx),
+    [&](const Int& k, Real& lsum) {
+      const Real dtvdt = dtmdt(k)*(1 + zvir*q_mid(k)) + zvir*t_mid(k)*dqmdt(k);
+      lsum += dtvdt * std::log(p_int(k+1)/p_int(k));
+    }, sum);
+  team.team_barrier();
+  dadt_env = -Rair * sum;
+
+  workspace.template release_many_contiguous<2>({&dtmdt, &dqmdt});
+}
+
 } // namespace zm
 } // namespace scream
 
