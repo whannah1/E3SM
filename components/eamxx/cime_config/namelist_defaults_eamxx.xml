@@ -270,9 +270,9 @@ be lost if SCREAM_HACK_XML is not enabled.
       <use_separate_ice_liq_frac type="logical" doc="use separate ice and liquid cloud fractions from shoc">false</use_separate_ice_liq_frac>
       <extra_p3_diags type="logical" doc="Extra P3 diagnostics">false</extra_p3_diags>
       <!-- update defaults for BETA config only (recipe 2+) -->
-      <spa_ccn_to_nc_factor       COMPSET="1850.*_SCREAM%BETA.*">750.0</spa_ccn_to_nc_factor>
-      <autoconversion_prefactor   COMPSET="1850.*_SCREAM%BETA.*">2960.0</autoconversion_prefactor>
-      <autoconversion_qc_exponent COMPSET="1850.*_SCREAM%BETA.*">2.47</autoconversion_qc_exponent>
+      <spa_ccn_to_nc_factor       COMPSET=".*_SCREAM%BETA.*">750.0</spa_ccn_to_nc_factor>
+      <autoconversion_prefactor   COMPSET=".*_SCREAM%BETA.*">2960.0</autoconversion_prefactor>
+      <autoconversion_qc_exponent COMPSET=".*_SCREAM%BETA.*">2.47</autoconversion_qc_exponent>
     </p3>
 
     <!-- SHOC macrophysics -->
@@ -297,7 +297,7 @@ be lost if SCREAM_HACK_XML is not enabled.
       <extra_shoc_diags type="logical" doc="Extra SHOC diagnostics">false</extra_shoc_diags>
       <shoc_1p5tke type="logical" doc="turn off SGS variability in SHOC, effectively reducing it to a 1.5 TKE closure">false</shoc_1p5tke>
       <!-- update defaults for BETA config only (recipe 2+) -->
-      <length_fac COMPSET="1850.*_SCREAM%BETA.*">0.51</length_fac>
+      <length_fac COMPSET=".*_SCREAM%BETA.*">0.51</length_fac>
     </shoc>
 
     <!-- ZM deep convection -->
