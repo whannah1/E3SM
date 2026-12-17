@@ -50,11 +50,14 @@ Real Functions<S,D>::entropy(
   rv = Kokkos::min(rtot,rst);
   e = rv*p / (PC::ep_2.value + rv);
 
-  // calculate entropy per unit mass of dry air - Eq. 1 (relative humidity = e/est)
+  // calculate entropy per unit mass of dry air - Eq. 1 (relative humidity = e/est).
+  // The vapor term rv*log(e/est) goes to zero as rv -> 0, so skip it for rv <= 0
+  // to avoid 0*log(0) = NaN (e.g. from unrepaired negative qv in the dCAPE state)
+  const Real vap_term = (rv > 0) ? rv*PC::RH2O.value*std::log(e/est) : Real(0);
   return
-    (PC::Cpair.value + rtot*PC::CpLiq.value)*std::log(tk/PC::Tmelt.value)
+    (PC::Cpair.value + Kokkos::max(rtot,Real(0))*PC::CpLiq.value)*std::log(tk/PC::Tmelt.value)
     - PC::Rair.value*std::log( (p-e)/ZMC::pref)
-    + L*rv/tk - rv*PC::RH2O.value*std::log(e/est);
+    + L*rv/tk - vap_term;
 }
 
 } // namespace zm
