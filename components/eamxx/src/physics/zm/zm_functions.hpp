@@ -482,7 +482,7 @@ struct Functions {
     Real cape_threshold;    // CAPE threshold for trigger condition
     Real dcape_threshold;   // DCAPE threshold for trigger condition
     bool closure_z02;       // use the free-tropospheric quasi-equilibrium closure of Zhang (2002) instead of ZM95 CAPE relaxation
-    Real tau_z02;           // relaxation time scale for the Z02 closure [s] (values <= dt give strict quasi-equilibrium)
+    Real tau_z02;           // Z02 closure mass flux is scaled by dt/tau_z02 [s] (values <= dt give strict quasi-equilibrium)
     bool apply_detr_tend;
     // ZM micro parameters
     bool zm_microp;         // switch for convective microphysics
@@ -1071,9 +1071,7 @@ struct Functions {
     const uview_2d<Real>& rprd, // rain production rate                    [kg/kg/s][ncol,pver]
     const uview_2d<Real>& dlf, // detrainment rate of cloud liquid water  [kg/kg/s][ncol,pver]
     Int& ktm, // highest cloud-top level index over active columns
-    Int& kbm, // highest cloud-base level index over active columns
-    // Input/Output (only used with closure_z02)
-    const uview_1d<Real>& z02_reservoir = uview_1d<Real>()); // unconsumed env. CAPE generation [J/kg] [ncol]
+    Int& kbm); // highest cloud-base level index over active columns
 
   KOKKOS_FUNCTION
   static void zm_conv_evap(
