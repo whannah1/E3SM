@@ -233,7 +233,7 @@ void Functions<S,D>::zm_closure_z02_env_rate(
   constexpr Real latvap = PC::LatVap.value;
   constexpr Real cpair  = PC::Cpair.value;
   constexpr Real Rair   = PC::Rair.value;
-  constexpr Real zvir   = PC::ZVIR.value;
+  constexpr Real zvir   = PC::ZVIR;
 
   uview_1d<Real> dtmdt, dqmdt;
   workspace.template take_many_contiguous_unsafe<2>(

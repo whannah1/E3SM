@@ -312,7 +312,7 @@ void Functions<S,D>::zm_conv_main(
     Kokkos::parallel_for("zm_conv_main_z02_dae", policy, KOKKOS_LAMBDA(const MemberType& team) {
       const Int i = team.league_rank();
       constexpr Real Rair = PC::Rair.value;
-      constexpr Real zvir = PC::ZVIR.value;
+      constexpr Real zvir = PC::ZVIR;
       Real sum = 0;
       if (cape(i) > cape_threshold_loc) {
         Kokkos::parallel_reduce(Kokkos::TeamVectorRange(team, lel(i), msemax_klev(i)),
