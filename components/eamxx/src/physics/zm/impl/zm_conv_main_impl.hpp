@@ -333,6 +333,11 @@ void Functions<S,D>::zm_conv_main(
           const Real dae_ls = -Rair * sum / time_step;
           dcape(i)      = dae_ls;
           z02_e_pred(i) = (z02_strict ? Real(0) : z02_reservoir(i)) + dae_ls * time_step;
+          // with relaxation, the reservoir cannot hold more than the CAPE that
+          // is actually available (above the threshold) to be consumed
+          if (!z02_strict) {
+            z02_e_pred(i) = Kokkos::min(z02_e_pred(i), cape(i) - cape_threshold_loc);
+          }
         } else {
           dcape(i)      = 0;
           z02_e_pred(i) = 0;
@@ -563,8 +568,8 @@ void Functions<S,D>::zm_conv_main(
   //============================================================================
   // Z02 closure: update the reservoir of unconsumed non-ZM CAPE generation
   // using the final (limited) cloud base mass flux. It is emptied where CAPE
-  // is below the threshold, never goes negative, and is not kept at all with
-  // strict quasi-equilibrium.
+  // is below the threshold, is bounded by [0, CAPE - CAPE0], and is not kept
+  // at all with strict quasi-equilibrium.
   //============================================================================
   if (runtime_opt.closure_z02) {
     Kokkos::parallel_for("zm_conv_main_z02_reservoir", RangePolicy(0, ncol),
@@ -577,6 +582,7 @@ void Functions<S,D>::zm_conv_main(
         } else {
           z02_reservoir(i) = Kokkos::max(z02_e_pred(i), Real(0));
         }
+        z02_reservoir(i) = Kokkos::min(z02_reservoir(i), cape(i) - cape_threshold_loc);
       });
     Kokkos::fence();
   }
