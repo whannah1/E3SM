@@ -708,8 +708,12 @@ void ZMDeepConvection::run_impl (const double dt_in)
     // floor at the lower bound of the qv invariant check (initialize_impl), since
     // that repair is applied after run_impl and would not reach this copy
     q_prev(i,k) = Kokkos::max(qv(i,k), Real(1e-13));
-    // save temperature tend for convective GWD
+    // save temperature tend for convective GWD, including the latent heating from
+    // partitioning detrained condensate into ice so GW sees the full ZM heating
     deep_conv_t_tend(i,k) = loc_zm_output_tend_out_t(i,k);
+    if (zm_opts.apply_detr_tend) {
+      deep_conv_t_tend(i,k) += zm_detr_qi(i,k) * PC::LatIce.value / PC::CP.value;
+    }
   });
 
   //----------------------------------------------------------------------------
