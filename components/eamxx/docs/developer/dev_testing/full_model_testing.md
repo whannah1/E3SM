@@ -5,34 +5,36 @@ Full model system testing of EAMxx is done via CIME test cases
 
 We offer a number of test suites, including:
 
-- `e3sm_eamxx_v1_lowres`
-      - A handful of reasonably quickly-running tests run at
-        ultra-low-resolution (`ne4` grid).
-- `e3sm_eamxx_mam4xx_v1_lowres`
+- `e3sm_eamxx_developer`
+      - A handful of quickly-running tests at ultra-low-resolution (`ne4` grid),
+        meant to run nightly. Also included in `e3sm_developer`.
+- `e3sm_eamxx_integration`
+      - Tests meant to run nightly that are more comprehensive than the developer
+        suite, mostly at low-resolution (`ne30`). These include coupled cases, the
+        doubly-periodic (dp)[^dpxx] configuration, a regionally refined grid, and an aquaplanet.
+      - Use `e3sm_eamxx_integration_cpu` on CPU machines to add a threading test.
+- `e3sm_eamxx_extra_coverage`
+      - Longer tests meant to run weekly, including climate reproducibility and performance.
+- `e3sm_eamxx_hires`
+      - High-resolution (`ne120` and `ne256`) tests with the v4 tuning, meant to run monthly.
+- `e3sm_eamxx_mam4xx_lowres`
       - Tests designed for the MAM4xx aerosol library and are separate from
         the above (mostly `ne4`, though also includes `ne30`).
-- `e3sm_eamxx_v1_dp-eamxx`[^dpxx]
-      - A quickly-running test that employs the doubly-periodic (dp)
-        configuration of EAMxx at low-resolution (`ne30)`.
-- `e3sm_eamxx_v1_medres`
-      - Tests intended to be a middle-ground (`ne30`) between the
-        `_lowres` and `_hires` in that it is a more comprehensive test of
-        capabilities than low-resolution but runs more quickly than high-resolution.
-- `e3sm_eamxx_v1_hires`
-      - A small number of larger, longer-running (high-resolution) tests
-        to measure performance.
 
-***Note:*** See the collapsed section "Lists of Test Cases and Suites..." below
-for more information on these test suite configurations.
+Suites with names ending in `_share` hold tests that can use the same executable,
+so all of their tests need only one build. When adding a test, consider whether it can
+join one of these. All tests in a shared build need the same grid, compset, and debug setting.
+
+***Note:*** See `cime_config/tests.py` for the full list of tests in each suite.
 
 ```{ .shell .copy title="Running a Test Suite"}
 cd $repo/cime/scripts
-./create_test e3sm_scream_v1_at --wait
+./create_test e3sm_eamxx_developer --wait
 ```
 
 ```{ .shell .copy title="Running a Single Test Case"}
 cd $repo/cime/scripts
-./create_test SMS.ne4_ne4.F2010-SCREAMv1 --wait
+./create_test SMS.ne4pg2_ne4pg2.F2010-GCM --wait
 ```
 
 - There are many behavioral tweaks you can make to a test case, like
@@ -60,6 +62,8 @@ More information about grids may be found on this [Confluence Page](https://acme
 
 ### Common EAMxx Compsets
 
+- `F2010-GCM`: v4 features (ZM, GW, SPC, C++ COSP, etc.) with default parameters, used for testing
+- `F2010-MES`: same features as `F2010-GCM` with the v4 tuning, answers can change at any time
 - `F2010-SCREAMv1`: V1 standard compset with EAMxx V1 atmosphere
 - `FIOP-SCREAMv1-DP`: V1 with `dpxx`[^dpxx]
 - `F2010-SCREAMv1-noAero`: V1 without aerosol forcing
@@ -86,68 +90,11 @@ source file.
     Additional information about running EAMxx may be found at
     [this webpage](https://acme-climate.atlassian.net/wiki/spaces/DOC/pages/3386015745/How+To+Run+EAMxx+SCREAMv1).
 
-<!-- false-positive spaces in code fence marker -->
-<!-- markdownlint-disable MD038 -->
-??? Info "List of Selected Test Cases and Suites from `cime_config/tests.py`"
-    ```{.python .copy}
-    "e3sm_eamxx_v1_lowres" : {
-            "time"  : "01:00:00",
-            "inherit" : ("e3sm_eamxx_mam4xx_v1_lowres"),
-            "tests" : (
-                "ERP_D_Lh4.ne4_ne4.F2010-SCREAMv1.eamxx-output-preset-1",
-                "ERS_Ln9.ne4_ne4.F2000-SCREAMv1-AQP1.eamxx-output-preset-2",
-                "SMS_D_Ln9.ne4_ne4.F2010-SCREAMv1-noAero.eamxx-output-preset-3",
-                "ERP_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-output-preset-4",
-                "ERS_D_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rad_frequency_2--eamxx-output-preset-5",
-                "ERS_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-small_kernels--eamxx-output-preset-5",
-                "ERS_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-small_kernels_p3--eamxx-output-preset-5",
-                "ERS_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-small_kernels_shoc--eamxx-output-preset-5",
-                "SMS_D_Ln5.ne4pg2_oQU480.F2010-SCREAMv1-MPASSI.eamxx-mam4xx-all_mam4xx_procs",
-                )
-        },
-    "e3sm_eamxx_mam4xx_v1_lowres" : {
-            "time"  : "01:00:00",
-            "tests" : (
-                "SMS_D_Ln5.ne4pg2_oQU480.F2010-SCREAMv1-MPASSI.eamxx-mam4xx-optics",
-                "SMS_D_Ln5.ne4pg2_oQU480.F2010-SCREAMv1-MPASSI.eamxx-mam4xx-aci",
-                "SMS_D_Ln5.ne4pg2_oQU480.F2010-SCREAMv1-MPASSI.eamxx-mam4xx-wetscav",
-                "SMS_D_Ln5.ne4pg2_oQU480.F2010-SCREAMv1-MPASSI.eamxx-mam4xx-drydep",
-                "SMS_D_Ln5.ne30pg2_oECv3.F2010-SCREAMv1-MPASSI.eamxx-mam4xx-remap_emiss_ne4_ne30"
-            )
-        },
-    "e3sm_eamxx_v1_dp-eamxx" : {
-        "time"  : "01:00:00",
-        # each test runs with 225 dynamics and 100 physics columns,
-        # roughly size of ne2
-        "tests" : (
-            "ERS_P16_Ln22.ne30pg2_ne30pg2.FIOP-SCREAMv1-DP.eamxx-dpxx-dycomsrf01",
-            "ERS_P16_Ln22.ne30pg2_ne30pg2.FIOP-SCREAMv1-DP.eamxx-dpxx-arm97",
-            "ERS_P16_Ln22.ne30pg2_ne30pg2.FIOP-SCREAMv1-DP.eamxx-dpxx-comble",
-            "ERS_P16_Ln22.ne30pg2_ne30pg2.FRCE-SCREAMv1-DP",
-            )
-    },
-    "e3sm_eamxx_v1_medres" : {
-        "time"  : "02:00:00",
-        "tests" : (
-            "ERS_Ln22.ne30_ne30.F2010-SCREAMv1.eamxx-internal_diagnostics_level--eamxx-output-preset-3",
-            "PEM_Ln90.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-spa_remap--eamxx-output-preset-4",
-            "ERS_Ln90.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-small_kernels--eamxx-output-preset-5",
-            "ERP_Ln22.conusx4v1pg2_r05_oECv3.F2010-SCREAMv1-noAero.eamxx-bfbhash--eamxx-output-preset-6",
-            "ERS_Ln22.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-L128--eamxx-output-preset-4",
-            "REP_Ld5.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-L128--eamxx-output-preset-6",
-            "SMS.ne30pg2_EC30to60E2r2.WCYCLXX2010",
-            "ERS_Ln90.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-L128--eamxx-sl_nsubstep2",
-            )
-    },
-    # Used to track performance
-    "e3sm_eamxx_v1_hires" : {
-        "time"  : "01:00:00",
-        "tests" : (
-            "SMS_Ln300.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-perf_test--eamxx-output-preset-1"
-            )
-    }
-    ```
-<!-- markdownlint-enable MD038 -->
+### Checking the v4 Compsets
+
+`F2010-GCM` and `F2010-MES` must have the same features and only differ in tuning parameters.
+The script `components/eamxx/scripts/check-v4-physics-defaults` compares the namelists of the two
+and lists any other difference. It does not need a build or a supported machine.
 
 [^dpxx]: An EAMxx compset configuration employing doubly-periodic lateral boundary conditions.
 [^grid_nomenclature]:

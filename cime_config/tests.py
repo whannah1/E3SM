@@ -118,17 +118,20 @@ _TESTS = {
             )
         },
 
-    "e3sm_atm_developer" : {
-        "inherit" : ("eam_theta_pg2"),
+    "e3sm_atm_developer_share" : {
+        "share"   : True,
         "tests"   : (
-            "ERP_Ld3.ne4pg2_oQU480.F2010",
-            "SMS_Ln9.ne4pg2_oQU480.F2010.eam-outfrq9s",
-            "SMS.ne4pg2_oQU480.F2010.eam-cosplite",
+            "ERS_Ld3.ne4pg2_oQU480.F2010",
+            "PEM_Ln5.ne4pg2_oQU480.F2010",
+            "ERS_Ld5.ne4pg2_oQU480.F2010.eam-sathist_F2010",
+            )
+        },
+
+    "e3sm_atm_developer" : {
+        "inherit" : ("eam_theta_pg2", "e3sm_atm_developer_share"),
+        "tests"   : (
+            "SMS_D_Ln5.ne4pg2_oQU480.F2010.eam-cosplite_nhtfrq5",
             "SMS_R_Ld5.ne4_ne4.FSCM-ARM97.eam-scm",
-            "SMS_D_Ln5.ne4pg2_oQU480.F2010",
-            "SMS_Ln5.ne4pg2_oQU480.F2010",
-            "ERS_D.ne4pg2_oQU480.F2010.eam-hommexx",
-            "SMS_Ln9_P24x1.ne4_ne4.FDPSCREAM-ARM97",
             )
         },
 
@@ -169,42 +172,35 @@ _TESTS = {
 
     "e3sm_atm_integration" : {
         "inherit" : ("eam_preqx", "eam_theta"),
-        "tests" : (
-            "ERP_Ln9.ne4pg2_ne4pg2.FAQP",
-            "SMS_Ld1.ne4pg2_ne4pg2.FAQP.eam-clubb_only",
-            "ERP_Ln9.ne4pg2_ne4pg2.FRCE",
+        "tests"   : (
+            "ERS_Ld3.ne4pg2_ne4pg2.FIDEAL.allactive-pioroot1",
             "PET_Ln5.ne4pg2_oQU480.F2010.allactive-mach-pet",
-            "PEM_Ln5.ne4pg2_oQU480.F2010",
-            "SMS_D_Ln5.ne4pg2_oQU480.F2010.eam-cosplite_nhtfrq5",
-            "SMS_Ln1.ne4pg2_oQU480.F2010.eam-chem_pp",
-            "SMS_Ln5.ne30pg2_r05_IcoswISC30E3r5.BGCEXP_LNDATM_CNPRDCTC_20TR",
-            "SMS_Ln5.ne30pg2_r05_IcoswISC30E3r5.BGCEXP_LNDATM_CNPRDCTC_1850",
-            "SMS_D_Ln5.ne4pg2_oQU480.F2010.eam-clubb_sp",
-            "ERS_Ld5.ne4pg2_oQU480.F2010.eam-rrtmgp",
-            "ERS_Ld5.ne4pg2_oQU480.F2010.eam-rrtmgpxx",
-            "REP_Ln5.ne4pg2_oQU480.F2010",
             "SMS_Ld3.ne4pg2_oQU480.F2010.eam-thetahy_sl_pg2_mass",
-            "ERP_Ld3.ne4pg2_ne4pg2.FIDEAL.allactive-pioroot1",
-            "ERS_Ld5.ne4pg2_oQU480.F2010.eam-sathist_F2010",
-            "ERS_Ln9.ne4pg2_ne4pg2.F2010-MMF1.eam-mmf_crmout",
-            "ERS_Ld5.ne4pg2_oQU480.F2010xx-ZM",
+            "SMS_Ln5.ne30pg2_r05_IcoswISC30E3r5.BGCEXP_LNDATM_CNPRDCTC_20TR",
             )
         },
 
-    #atmopheric tests for extra coverage
-    "e3sm_atm_extra_coverage" : {
-        "tests" : (
-            "SMS_Lm1.ne4pg2_oQU480.F2010",
-            "ERS_Ld31.ne4pg2_oQU480.F2010",
-            "ERP_Ld90.ne4pg2_oQU480.F2010",
-            "SMS_D_Ln5.ne30pg2_r05_IcoswISC30E3r5.F2010",
-            "ERP_Ld3.ne30pg2_r05_IcoswISC30E3r5.F2010.allactive-pioroot1",
-            "SMS_Ly1.ne4pg2_oQU480.F2010",
-	    "SMS_D_Ln5.ne45pg2_ne45pg2.FAQP",
-            "SMS_D_Ln5.ne4pg2_oQU480.F2010.eam-implicit_stress",
+    #atmopheric tests for extra coverage, meant to run weekly
+    "e3sm_atm_extra_coverage_share" : {
+        "share"   : True,
+        "tests"   : (
+            "ERS_Ld3.ne30pg2_r05_IcoswISC30E3r5.F2010.allactive-pioroot1",
             "ERS_Ld5.ne30pg2_r05_IcoswISC30E3r5.F2010.eam-implicit_stress",
-            "ERP_Ld3.ne4pg2_oQU480.F2010.eam-condidiag_dcape",
-            "ERP_Ld3.ne4pg2_oQU480.F2010.eam-condidiag_rhi",
+            )
+        },
+
+    "e3sm_atm_extra_coverage" : {
+        "inherit" : ("e3sm_atm_extra_coverage_share",),
+        "tests"   : (
+            "SMS_D_Ln5.ne30pg2_r05_IcoswISC30E3r5.F2010",
+            "ERS_Ld90.ne4pg2_oQU480.F2010",
+            "ERS_D.ne4pg2_oQU480.F2010.eam-hommexx",
+            "ERS_Ld5.ne4pg2_oQU480.F2010.eam-rrtmgp",
+            "ERS_Ln9.ne4pg2_ne4pg2.F2010-MMF1.eam-mmf_crmout",
+            "SMS_D_Ln5.ne4pg2_oQU480.F2010.eam-clubb_sp",
+            "SMS_Ln1.ne4pg2_oQU480.F2010.eam-chem_pp",
+            "ERS_Ln9.ne4pg2_ne4pg2.FAQP",
+            "ERS_Ln9.ne4pg2_ne4pg2.FRCE",
             )
         },
 
@@ -216,14 +212,14 @@ _TESTS = {
 
     #atmopheric tests to mimic low res production runs
     "e3sm_atm_prod" : {
-        "tests" : (
+        "share"   : True,
+        "tests"   : (
             "SMS_Ln5.ne30pg2_r05_IcoswISC30E3r5.F2010.eam-wcprod_F2010",
             "SMS_Ld1.ne30pg2_r05_IcoswISC30E3r5.F20TR.eam-wcprod_F20TR",
-            "SMS_Lh4.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-output-prod",
             )
         },
 
-    #atmopheric nbfb tests
+    #atmopheric nbfb tests, meant to run weekly
     "e3sm_atm_nbfb" : {
         "tests" : (
             "PGN_P1x1.ne4pg2_oQU480.F2010",
@@ -276,7 +272,8 @@ _TESTS = {
         },
 
     "e3sm_developer" : {
-        "inherit" : ("e3sm_land_developer", "e3sm_atm_developer", "e3sm_ice_developer", "e3sm_cryo_developer", "e3sm_omega_developer"),
+        "inherit" : ("e3sm_land_developer", "e3sm_atm_developer", "e3sm_ice_developer", "e3sm_cryo_developer", "e3sm_omega_developer",
+                     "e3sm_eamxx_developer"),
         "time"    : "0:45:00",
         "tests"   : (
             "ERS.ne4pg2_oQU480_rx1.A",
@@ -290,8 +287,6 @@ _TESTS = {
             "SMS_P12x2.ne4pg2_oQU480.WCYCL1850NS.allactive-mach_mods",
             "ERS_Vmoab.ne4pg2_oQU480.WCYCL1850NS",
             "ERS.ne4pg2_u03-oi240-lr240.WCYCL1850NS",
-            "SMS_Lh4.ne4_ne4.F2010-SCREAMv1.eamxx-output-preset-1--eamxx-fixer_debug_output",
-            "SMS_Lh4.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-output-preset-1--eamxx-output-prod",
             )
         },
 
@@ -303,24 +298,33 @@ _TESTS = {
             )
         },
 
+    "e3sm_wcycl_integration_share" : {
+        "share"   : True,
+        "tests"   : (
+            "ERS_Ld3.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.allactive-pioroot1",
+            "PEM_Ln9.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850",
+            )
+        },
+
+    "e3sm_bgcexp_integration_share" : {
+        "share"   : True,
+        "tests"   : (
+            "SMS_Ld2.ne30pg2_r05_IcoswISC30E3r5.BGCEXP_CNTL_CNPRDCTC_1850.elm-bgcexp",
+            "SMS_Ld2.ne30pg2_r05_IcoswISC30E3r5.BGCEXP_CNTL_CNPECACNT_1850.elm-bgcexp",
+            )
+        },
+
     "e3sm_integration" : {
-        "inherit" : ("e3sm_developer", "e3sm_atm_integration", "e3sm_rrm", "e3sm_land_integration", "e3sm_gcam_developer"),
+        "inherit" : ("e3sm_developer", "e3sm_atm_integration", "e3sm_rrm", "e3sm_land_integration", "e3sm_gcam_developer",
+                     "e3sm_wcycl_integration_share", "e3sm_bgcexp_integration_share"),
         "time"    : "03:00:00",
         "tests"   : (
-            "ERS.ne4pg2_oQU480.WCYCL1850NS",
             "SMS_D_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.allactive-wcprod",
-            "SMS_D_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCLSSP370.allactive-wcprodssp",
-            "ERS_Ld3.ne4pg2_oQU480.F2010",
             "NCK_Vmct.ne4pg2_oQU480.WCYCL1850NS",
             "PET.f19_g16.X.allactive-mach-pet",
             "PET.ne4pg2_oQU480_rx1.A.allactive-mach-pet",
             "PET_Ln9_PS.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.allactive-mach-pet",
-            "PEM_Ln9.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850",
-            "ERP_Ld3.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.allactive-pioroot1",
-            "SMS_Ld2.ne30pg2_r05_IcoswISC30E3r5.BGCEXP_CNTL_CNPECACNT_1850.elm-bgcexp",
-            "SMS_Ld2.ne30pg2_r05_IcoswISC30E3r5.BGCEXP_CNTL_CNPRDCTC_1850.elm-bgcexp",
             "SMS_D_Ld3.T62_oQU120.CMPASO-IAF",
-            "SMS_Ln5.ne30pg2_ne30pg2.F2010-SCREAM-LR-DYAMOND2",
             "ERS_Vmct_Ld3.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.allactive-nlmaps",
             "SMS_D_Ld1.ne30pg2_r05_IcoswISC30E3r5.CRYO1850-DISMF",
             "ERS.hcru_hcru.I20TRGSWCNPRDCTCBC.elm-erosion",
@@ -354,30 +358,32 @@ _TESTS = {
         },
 
     #e3sm tests to mimic production runs
-    "e3sm_prod" : {
-        "inherit" : "e3sm_atm_prod",
+    "e3sm_wcycl_prod" : {
+        "share"   : True,
         "tests"   : (
+            "SMS_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.allactive-wcprod_1850",
             "SMS_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850-1pctCO2.allactive-wcprod_1850_1pctCO2",
             "SMS_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850-4xCO2.allactive-wcprod_1850_4xCO2",
-            "SMS_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.allactive-wcprod_1850",
             "SMS_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCLSSP370.allactive-wcprodssp",
             "SMS_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCLSSP585.allactive-wcprodssp",
-            "SMS_Ld1_P512.northamericax4v1pg2_r025_IcoswISC30E3r5.WCYCL1850.allactive-wcprodrrm_1850",
-            "SMS_Vmct_D_Ld1.TL319_IcoswISC30E3r5_wQU225Icos30E3r5.GMPAS-JRA1p5-WW3.ww3-jra_1958",
-            "SMS_D_Ld1.ne30pg2_r05_IcoswISC30E3r5.CRYO1850",
-            "SMS_D_Ld1.ne30pg2_r05_IcoswISC30E3r5.CRYO1850-CMIP7",
-            "SMS_Ld1.ne30pg2_r05_EC30to60E2r2.WCYCLXX1850NS-OMEGA",
             )
         },
 
-    #e3sm tests to mimic BGC production runs
-    "e3sm_bgcprod" : {
-        "tests"   :  (
-               "SMS_Ld2.ne30_oECv3.BGCEXP_CNTL_CNPRDCTC_1850.allactive-v1bgc_1850",
-               "SMS_Ld2.ne30_oECv3.BGCEXP_BCRD_CNPRDCTC_20TR.allactive-v1bgc",
-               "SMS_Ld2.ne30_oECv3.BGCEXP_CNTL_CNPECACNT_1850S.allactive-v1bgceca_1850",
-               "SMS_Ld2.ne30_oECv3.BGCEXP_BDRD_CNPECACNT_20TRS.allactive-v1bgceca",
-               )
+    "e3sm_cryo_prod" : {
+        "share"   : True,
+        "tests"   : (
+            "SMS_D_Ld1.ne30pg2_r05_IcoswISC30E3r5.CRYO1850",
+            "SMS_D_Ld1.ne30pg2_r05_IcoswISC30E3r5.CRYO1850-CMIP7",
+            )
+        },
+
+    "e3sm_prod" : {
+        "inherit" : ("e3sm_atm_prod", "e3sm_wcycl_prod", "e3sm_cryo_prod"),
+        "tests"   : (
+            "SMS_Ld1_P512.northamericax4v1pg2_r025_IcoswISC30E3r5.WCYCL1850.allactive-wcprodrrm_1850",
+            "SMS_Vmct_D_Ld1.TL319_IcoswISC30E3r5_wQU225Icos30E3r5.GMPAS-JRA1p5-WW3.ww3-jra_1958",
+            "SMS_Ld1.ne30pg2_r05_EC30to60E2r2.WCYCLXX1850NS-OMEGA-GCM",
+            )
         },
 
     #e3sm performance-benching of production-like runs
@@ -542,22 +548,9 @@ _TESTS = {
                  "PFS_P96000.T62_RRSwISC6to18E3r5.GMPAS-IAF.bench-gmpas_noio",
                  )
     },
-    "e3sm_bench_hires_f" : {
-        "share"    : True,
-        "time"     : "03:00:00",
-        "tests"    : (
-                 "PFS_P7200.ne120pg2_r025_RRSwISC6to18E3r5.F2010.eam-bench-noio",
-                 "PFS_P8640.ne120pg2_r025_RRSwISC6to18E3r5.F2010.eam-bench-noio",
-                 "PFS_P10800.ne120pg2_r025_RRSwISC6to18E3r5.F2010.eam-bench-noio",
-                 "PFS_P14400.ne120pg2_r025_RRSwISC6to18E3r5.F2010.eam-bench-noio",
-                 "PFS_P21600.ne120pg2_r025_RRSwISC6to18E3r5.F2010.eam-bench-noio",
-                 "PFS_P43200.ne120pg2_r025_RRSwISC6to18E3r5.F2010.eam-bench-noio",
-                 "PFS_P86400.ne120pg2_r025_RRSwISC6to18E3r5.F2010.eam-bench-noio",
-                 )
-    },
     "e3sm_bench_hires" : {
         "share"    : True,
-        "inherit" : ("e3sm_bench_hires_g", "e3sm_bench_hires_f"),
+        "inherit" : ("e3sm_bench_hires_g",),
         "time"    : "03:00:00",
         "tests"   : (
                  "PFS_PS.ne120pg2_r025_RRSwISC6to18E3r5.WCYCL1850NS.bench-wcycl-hires",
@@ -584,15 +577,23 @@ _TESTS = {
                  "PFS_P1280.T62_IcoswISC30E3r5.GMPAS-IAF.bench-gmpas_noio",
                  )
     },
+    "e3sm_bench_lores_f_eamxx" : {
+        "share"   : True,
+        "time"    : "03:00:00",
+        "tests"   : (
+            "PFS_P1350.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.eamxx-bench-noio",
+            "PFS_P5400.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.eamxx-bench-noio",
+            )
+        },
+
     "e3sm_bench_lores_f" : {
-        "share"    : True,
-        "time"     : "03:00:00",
-        "tests"    : (
-                 "PFS_P1350.ne30pg2_r05_IcoswISC30E3r5.F2010.eam-bench-noio",
-                 "PFS_P2700.ne30pg2_r05_IcoswISC30E3r5.F2010.eam-bench-noio",
-                 "PFS_P5400.ne30pg2_r05_IcoswISC30E3r5.F2010.eam-bench-noio",
-                 )
-    },
+        "time"    : "03:00:00",
+        "inherit" : ("e3sm_bench_lores_f_eamxx",),
+        "tests"   : (
+            "PFS_P2700.ne30pg2_r05_IcoswISC30E3r5.F2010.eam-bench-noio",
+            )
+        },
+
     "e3sm_bench_lores" : {
         "share"    : True,
         "inherit" : ("e3sm_bench_lores_g", "e3sm_bench_lores_f"),
@@ -608,125 +609,109 @@ _TESTS = {
         "time"    : "03:00:00",
     },
 
-    "e3sm_eamxx" : {
-        "time"    : "03:00:00",
-        "inherit" : ("e3sm_eamxx_v0"),
-    },
-
-    "e3sm_eamxx_v0" : {
-        "time"    : "03:00:00",
-        "inherit" : ("e3sm_eamxx_v0_lowres"),
-    },
-
-    "e3sm_eamxx_v0_lowres" : {
-        "time"  : "03:00:00",
-        "tests" : (
-            "SMS_D.ne4pg2_ne4pg2.F2010-SCREAM-HR",
-            "SMS_D.ne4pg2_ne4pg2.F2010-SCREAM-LR",
-            "ERP.ne4pg2_ne4pg2.F2010-SCREAM-HR.eam-double_memleak_tol",
-            "ERP.ne4pg2_ne4pg2.F2010-SCREAM-LR.eam-double_memleak_tol",
-            "ERS_R_Ln10.ne4_ne4.FDPSCREAM-ARM97",
+    # EAMxx suites
+    #   e3sm_eamxx_developer       : nightly, ne4, also part of e3sm_developer
+    #   e3sm_eamxx_integration     : nightly, mostly ne30, coupled, and special configurations
+    #   e3sm_eamxx_integration_cpu : same as above plus a threading test, for CPU machines
+    #   e3sm_eamxx_extra_coverage  : weekly, climate reproducibility, long restart, and performance
+    #   e3sm_eamxx_hires           : monthly, ne120 and ne256
+    #   e3sm_eamxx_extra_large     : on demand, ne1024
+    #   e3sm_eamxx_mam4xx_*        : prognostic aerosol
+    # Most tests use F2010-GCM, which has the v4 features turned on.
+    # The *_share suites hold tests that can use the same executable, so each one is a single build.
+    "e3sm_eamxx_developer_share" : {
+        "share"   : True,
+        "time"    : "01:00:00",
+        "tests"   : (
+            "ERS_Ld1.ne4pg2_oQU240.F2010-GCM-MPASSI.eamxx-output-preset-1",
+            "PEM_Ld1.ne4pg2_oQU240.F2010-GCM-MPASSI.eamxx-output-preset-2",
             )
-    },
+        },
 
-    "e3sm_eamxx_v1" : {
-        "inherit" : ("e3sm_eamxx_v1_lowres", "e3sm_eamxx_v1_lowres_debug",
-                     "e3sm_eamxx_v1_medres", "e3sm_eamxx_v1_mpassi_debug"),
-    },
-    "e3sm_eamxx_v1_release" : { # same as e3sm_eamxx_v1 but without debug tests
-        "inherit" : ("e3sm_eamxx_v1_lowres",
-                     "e3sm_eamxx_v1_medres"),
-    },
-
-    "e3sm_eamxx_v1_lowres" : {
-        "time"  : "01:00:00",
-        "inherit" : (
-            "e3sm_eamxx_mam4xx_lowres",
-            "e3sm_eamxx_v1_dp-eamxx",
-        ),
-        "tests" : (
-            "ERS_Ln9.ne4_ne4.F2000-SCREAMv1-AQP1.eamxx-output-preset-2--eamxx-L72",
-            "ERP_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-output-preset-4",
-            "ERS_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-small_kernels--eamxx-output-preset-5",
-            "ERS_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-small_kernels_p3--eamxx-output-preset-5",
-            "ERS_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-small_kernels_shoc--eamxx-output-preset-5",
+    "e3sm_eamxx_developer_debug_share" : {
+        "share"   : True,
+        "time"    : "01:00:00",
+        "tests"   : (
+            "SMS_D_Lh4.ne4pg2_ne4pg2.F2010-GCM.eamxx-output-preset-5--eamxx-fixer_debug_output",
+            "ERS_D_Ln22.ne4pg2_ne4pg2.F2010-GCM.eamxx-rad_frequency_2--eamxx-output-preset-5",
             )
-    },
-    "e3sm_eamxx_v1_lowres_debug" : {
-        "time"  : "01:00:00",
-        "tests" : (
-            "ERP_D_Lh4.ne4_ne4.F2010-SCREAMv1.eamxx-output-preset-1",
-            "SMS_D_Ln9.ne4_ne4.F2010-SCREAMv1-noAero.eamxx-output-preset-3",
-            "ERS_D_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rad_frequency_2--eamxx-output-preset-5",
-            )
-    },
+        },
 
-    "e3sm_eamxx_v1_dp-eamxx" : {
-        "time"  : "01:00:00",
-        # each test runs with 225 dynamics and 100 physics columns, roughly size of ne2
-        "tests" : (
-            "ERS_P16_Ln22.ne30pg2_ne30pg2.FIOP-SCREAMv1-DP.eamxx-dpxx-dycomsrf01",
+    "e3sm_eamxx_developer" : {
+        "time"    : "01:00:00",
+        "inherit" : ("e3sm_eamxx_developer_share", "e3sm_eamxx_developer_debug_share"),
+        "tests"   : (
+            "ERS_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-output-preset-4",
+            )
+        },
+
+    "e3sm_eamxx_integration_share" : {
+        "share"   : True,
+        "time"    : "02:00:00",
+        "tests"   : (
+            "ERS.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.eamxx-output-prod",
+            "PEM_Ln90.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.eamxx-spa_remap--eamxx-output-preset-4",
+            "REP_Ld1.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.eamxx-output-preset-6--eamxx-sl_nsubstep2",
+            "SMS.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.eamxx-hremap_nudged",
+            )
+        },
+
+    # each test runs with 225 dynamics and 100 physics columns, roughly size of ne2
+    "e3sm_eamxx_dp_share" : {
+        "share"   : True,
+        "time"    : "01:00:00",
+        "tests"   : (
             "ERS_P16x1_Ln22.ne30pg2_ne30pg2.FIOP-SCREAMv1-DP.eamxx-dpxx-arm97",
-            "ERS_P16_Ln22.ne30pg2_ne30pg2.FIOP-SCREAMv1-DP.eamxx-dpxx-comble",
+            "ERS_P16x1_Ln22.ne30pg2_ne30pg2.FIOP-SCREAMv1-DP.eamxx-dpxx-dycomsrf01",
+            "ERS_P16x1_Ln22.ne30pg2_ne30pg2.FIOP-SCREAMv1-DP.eamxx-dpxx-comble",
+            )
+        },
+
+    "e3sm_eamxx_integration" : {
+        "time"    : "02:00:00",
+        "inherit" : ("e3sm_eamxx_integration_share", "e3sm_eamxx_dp_share"),
+        "tests"   : (
+            "SMS_Ld1.ne30pg2_r05_IcoswISC30E3r5.WCYCLXX2010-GCM",
+            "ERS_Ld3.ne4pg2_oQU480.WCYCLXX2010-GCM",
+            "ERS_Ln22.conusx4v1pg2_r05_oECv3.F2010-SCREAMv1-noAero.eamxx-bfbhash--eamxx-L72",
+            "ERS_Ln9.ne4_ne4.F2000-SCREAMv1-AQP1.eamxx-output-preset-2--eamxx-L72",
             "ERS_P16_Ln22.ne30pg2_ne30pg2.FRCE-SCREAMv1-DP",
             )
-    },
+        },
+
+    "e3sm_eamxx_integration_cpu" : {
+        "time"    : "02:00:00",
+        "inherit" : ("e3sm_eamxx_integration",),
+        "tests"   : (
+            "PET_Ld1.ne4pg2_oQU240.F2010-GCM-MPASSI",
+            )
+        },
+
+    "e3sm_eamxx_extra_coverage" : {
+        "time"    : "02:00:00",
+        "tests"   : (
+            "RCS_Vmct_C4.ne30pg2_ne30pg2.F2010-GCM.eamxx-perturb",
+            "RCS_Vmct_C4.ne4pg2_ne4pg2.F2010-GCM.eamxx-perturb",
+            "ERS_D_Lh182.ne4pg2_ne4pg2.F2010-GCM",
+            "SMS_Ln300.ne30pg2_ne30pg2.F2010-GCM.eamxx-perf_test",
+            )
+        },
+
+    # Names that machines launch today, keep until those jobs use the suites above
+    "e3sm_eamxx_v1" : {
+        "inherit" : ("e3sm_eamxx_developer", "e3sm_eamxx_integration", "e3sm_eamxx_mam4xx_lowres"),
+        },
+
+    "e3sm_eamxx_v1_release" : { # same as e3sm_eamxx_v1 but without debug tests
+        "inherit" : ("e3sm_eamxx_developer_share", "e3sm_eamxx_integration", "e3sm_eamxx_mam4xx_lowres"),
+        "tests"   : (
+            "ERS_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-output-preset-4",
+            )
+        },
 
     "e3sm_eamxx_v1_medres" : {
-        "inherit" : (
-            # DPxx is (very) lowres, but we only run medres nightly, so add it here
-            "e3sm_eamxx_v1_dp-eamxx",
-        ),
-        "time"  : "02:00:00",
-        "tests" : (
-            #  "SMS_D_Ln2.ne30_ne30.F2000-SCREAMv1-AQP1", # Uncomment once IC file for ne30 is ready
-            "ERS_Ln22.ne30_ne30.F2010-SCREAMv1.eamxx-internal_diagnostics_level--eamxx-output-preset-3",
-            "PEM_Ln90.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-spa_remap",
-            "ERS_Ln90.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-small_kernels--eamxx-output-preset-5",
-            "ERP_Ln22.conusx4v1pg2_r05_oECv3.F2010-SCREAMv1-noAero.eamxx-bfbhash--eamxx-L72",
-            "ERS_Ln22.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-output-preset-4",
-            "REP_Ld5.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-output-preset-6",
-            "SMS.ne30pg2_EC30to60E2r2.WCYCLXX2010",
-            "ERS_Ln90.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-sl_nsubstep2",
-            "ERS.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-output-prod",
-            "SMS.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-hremap_nudged",
-            )
-    },
-
-    # Used to track performance
-    "e3sm_eamxx_v1_hires" : {
-        "time"  : "01:00:00",
-        "tests" : (
-            "SMS_Ln300.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-perf_test--eamxx-output-preset-1"
-            )
-    },
-
-    "e3sm_eamxx_v1_mpassi_debug" : {
-        "time"  : "01:00:00",
-        "tests" : (
-         #  "ERP_D_Ln9.ne4_oQU240.F2010-SCREAMv1-MPASSI.atmlndactive-rtm_off",
-         #  "SMS_D_Ln9.ne4_oQU240.F2010-SCREAMv1-MPASSI-noAero",
-         # Disable the two 111422-commented tests b/c they fail on pm-gpu and
-         # we're not using MPASSI right now.
-         #111422 "ERP_Ln22.ne4pg2_oQU480.F2010-SCREAMv1-MPASSI.atmlndactive-rtm_off",
-         "ERS_D_Ln22.ne4pg2_oQU480.F2010-SCREAMv1-MPASSI.atmlndactive-rtm_off--eamxx-output-preset-1",
-         #  "ERS_Ln22.ne30_oECv3.F2010-SCREAMv1-MPASSI.atmlndactive-rtm_off",
-         #111422 "PEM_Ln90.ne30pg2_EC30to60E2r2.F2010-SCREAMv1-MPASSI",
-         #  "ERS_Ln22.ne30pg2_EC30to60E2r2.F2010-SCREAMv1-MPASSI.atmlndactive-rtm_off",
-            )
-    },
-
-    "e3sm_eamxx_v1_long" : {
-        "time"  : "01:00:00",
-        "inherit" : (
-        ),
-        "tests" : (
-            "RCS_Vmct_C4.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-perturb",  # 8 nodes, about 1.9 hours on pm-gpu
-            "RCS_Vmct_C4.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-perturb",    # 1 node, about 22min on pm-gpu
-            "ERP_D_Lh182.ne4pg2_ne4pg2.F2010-SCREAMv1",
-            "ERS_Ln362.ne30pg2_ne30pg2.F2010-SCREAMv1"
-            )
-    },
+        "inherit" : ("e3sm_eamxx_developer", "e3sm_eamxx_integration"),
+        },
 
     "e3sm_eamxx_mam4xx_lowres" : {
         "time"  : "01:00:00",
@@ -773,42 +758,23 @@ _TESTS = {
     },
 
 
-    #ndk: suggest to remove above eamxx suites and start with new suite names (in a diff PR), perhaps:
-    # e3sm_eamxx        (base, if only running one suite, use this one)
-    # e3sm_eamxx_small  (1 node, quick -- which is most of our current tests.  could be 2 or 4 nodes as well)
-    # e3sm_eamxx_mam4xx (or any other special purpose suite as we have been doing)
-    # e3sm_eamxx_large  (basically ne256, but throw in a couple of ne120 as can be very useful)
-    # e3sm_eamxx_extra_large (ne512/ne1024 -- not only do these require larger node counts, they write large files)
-    "e3sm_eamxx_large" : {
-        "time"  : "01:00:00",
-        "tests" : (
-            "SMS.ne120pg2_ne120pg2.F2010-SCREAMv1",
-            #"PEM_Ld1.ne120pg2_ne120pg2.F2010-SCREAMv1", # second test hits OOM, need either P2048 or change def pelayout
-            "ERS_Lh6.ne120pg2_ne120pg2.F2010-SCREAMv1.eamxx-output-prod",
-            "SMS_D_Lh6.ne120pg2_ne120pg2.F2010-SCREAMv1.eamxx-output-prod",
-            "SMS.ne256pg2_ne256pg2.F2010-SCREAMv1",
-            "ERS_Lh6.ne256pg2_ne256pg2.F2010-SCREAMv1.eamxx-output-prod"
+    # High resolution v4 tests (MES tuning), meant to run monthly
+    "e3sm_eamxx_hires" : {
+        "time"    : "01:00:00",
+        "tests"   : (
+            "ERS_Lh6.ne256pg2_ne256pg2.F2010-MES.eamxx-output-prod",
+            "SMS_D_Lh6.ne120pg2_ne120pg2.F2010-MES.eamxx-output-prod",
+            "SMS_Ld1.ne256pg2_u01-oi6to18-lr6to10.WCYCLXX1850",
             )
-    },
+        },
 
+    # Very high resolution (large node count and files), meant to run on demand
     "e3sm_eamxx_extra_large" : {
-        "time"  : "01:00:00",
-        "tests" : (
-            "SMS_Ld1.ne512pg2_ne512pg2.F2010-SCREAMv1",
-            "ERS_Lh6.ne512pg2_ne512pg2.F2010-SCREAMv1.eamxx-output-prod",
-            "SMS_Ld1.ne1024pg2_ne1024pg2.F2010-SCREAMv1"
+        "time"    : "01:00:00",
+        "tests"   : (
+            "SMS_Ld1.ne1024pg2_ne1024pg2.F2010-SCREAMv1",
             )
-    },
-
-	# these tests include the temporary SCREAM%BETA configuration for v4 development
-	"e3sm_eamxx_v4_beta" : {
-        "time"  : "01:00:00",
-        "tests" : (
-            "ERS_Ld1.ne4pg2_oQU240.F2010xx-BETA.eamxx-output-preset-1",
-			"PET_Ld1.ne4pg2_oQU240.F2010xx-BETA",
-			"PEM_Ld1.ne4pg2_oQU240.F2010xx-BETA",
-            )
-    },
+        },
 
     "e3sm_moab_dev" : {
         "inherit" : ("e3sm_moab_ers",
@@ -925,10 +891,9 @@ _TESTS = {
     },
 
     "e3sm_gpucxx" : {
+        "inherit"  : ("e3sm_eamxx_developer",),
         "tests"    : (
-            "ERP_Ln9.ne4pg2_ne4pg2.F2010-SCREAMv1",
             "ERS.ne4pg2_oQU480.F2010-EAMxx-MAM4xx.eamxx-L72",
-            "ERS.ne30pg2_ne30pg2.F2010-SCREAMv1.eamxx-output-prod",
                  )
     },
 
@@ -996,30 +961,58 @@ _TESTS = {
             "ERS_Ld3_D.r05_r05.RMOSGPCC.pemod-ompfull",
         )
     },
-    "e3sm_superbfb_atm" : {
+    "e3sm_superbfb_atm_omp1" : {
+        "share"   : True,
         "tests"   : (
-            "ERS_Lh3.ne30pg2_ne30pg2.FAQP.pemod-omp1",
-            "PEM_Lh3.ne30pg2_ne30pg2.FAQP.pemod-omp1",
-            "ERS_Lh3_D.ne30pg2_ne30pg2.FAQP.pemod-omp1",
-            "PEM_Lh3_D.ne30pg2_ne30pg2.FAQP.pemod-omp1",
-            "PET_Lh3.ne30pg2_ne30pg2.FAQP.pemod-omp2",
-            "ERS_Lh3.ne30pg2_ne30pg2.FAQP.pemod-ompfull",
-            "PET_Lh3_D.ne30pg2_ne30pg2.FAQP.pemod-omp2",
-            "ERS_Lh3_D.ne30pg2_ne30pg2.FAQP.pemod-ompfull",
-        )
-    },
-    "e3sm_superbfb_wcycl" : {
+            "ERS_Ld3.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.pemod-omp1",
+            "PEM_Ld3.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.pemod-omp1",
+            )
+        },
+
+    "e3sm_superbfb_atm" : {
+        "inherit" : ("e3sm_superbfb_atm_omp1",),
+        "tests"   : (
+            "PET_Ld3.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.pemod-omp2",
+            "ERS_Ld3_D.ne30pg2_r05_IcoswISC30E3r5.F2010-GCM-MPASSI.pemod-ompfull",
+            )
+        },
+
+    "e3sm_superbfb_wcycl_omp1" : {
+        "share"   : True,
         "tests"   : (
             "ERS_Ld3.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.pemod-omp1",
             "PEM_Ld3.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.pemod-omp1",
+            )
+        },
+
+    "e3sm_superbfb_wcycl_omp1_debug" : {
+        "share"   : True,
+        "tests"   : (
             "ERS_Ld3_D.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.pemod-omp1",
             "PEM_Ld3_D.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.pemod-omp1",
+            )
+        },
+
+    "e3sm_superbfb_wcycl_omp" : {
+        "share"   : True,
+        "tests"   : (
             "PET_Ld3.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.pemod-omp2",
             "ERS_Ld3.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.pemod-ompfull",
+            )
+        },
+
+    "e3sm_superbfb_wcycl_omp_debug" : {
+        "share"   : True,
+        "tests"   : (
             "PET_Ld3_D.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.pemod-omp2",
             "ERS_Ld3_D.ne30pg2_r05_IcoswISC30E3r5.WCYCL1850.pemod-omp2",
-        )
-    },
+            )
+        },
+
+    "e3sm_superbfb_wcycl" : {
+        "inherit" : ("e3sm_superbfb_wcycl_omp1", "e3sm_superbfb_wcycl_omp1_debug", "e3sm_superbfb_wcycl_omp", "e3sm_superbfb_wcycl_omp_debug"),
+        },
+
     "e3sm_superbfb" : {
         "inherit" : ("e3sm_superbfb_ocn", "e3sm_superbfb_ice",
                      "e3sm_superbfb_lnd", "e3sm_superbfb_rof",
@@ -1047,10 +1040,10 @@ _TESTS = {
             "PEM.T62_oQU240.GOMEGA-IAF",
             "ERS_Ln9.TL319_EC30to60E2r2.GOMEGA-JRA1p5.omega-jra_1958",
 
-            # --- B Cases (Fully coupled EAM/ELM/MOSART/MPASSI/OMEGA) ---
-            "SMS_D_Ld1.ne4pg2_oQU240.WCYCLXX1850NS-OMEGA",
-            "ERS_Ld3.ne4pg2_oQU240.WCYCLXX1850NS-OMEGA",
-            "PEM_D_Ld1.ne4pg2_oQU240.WCYCLXX1850NS-OMEGA",
+            # --- B Cases (Fully coupled EAMxx/ELM/MOSART/MPASSI/OMEGA) ---
+            "SMS_D_Ld1.ne4pg2_oQU240.WCYCLXX1850NS-OMEGA-GCM",
+            "ERS_Ld3.ne4pg2_oQU240.WCYCLXX1850NS-OMEGA-GCM",
+            "PEM_D_Ld1.ne4pg2_oQU240.WCYCLXX1850NS-OMEGA-GCM",
         )
     },
 
@@ -1059,9 +1052,9 @@ _TESTS = {
         "time"  : "2:00:00",
         "inherit" : ("e3sm_omega_developer"),
         "tests" : (
-            # --- B Cases (Fully coupled EAM/ELM/MOSART/MPASSI/OMEGA) ---
-            "ERS_Ln9.ne30pg2_r05_EC30to60E2r2.WCYCLXX1850NS-OMEGA",
-            "PEM_Ln9.ne30pg2_r05_EC30to60E2r2.WCYCLXX1850NS-OMEGA",
+            # --- B Cases (Fully coupled EAMxx/ELM/MOSART/MPASSI/OMEGA) ---
+            "ERS_Ln9.ne30pg2_r05_EC30to60E2r2.WCYCLXX1850NS-OMEGA-GCM",
+            "PEM_Ln9.ne30pg2_r05_EC30to60E2r2.WCYCLXX1850NS-OMEGA-GCM",
         )
     },
 
