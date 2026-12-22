@@ -1,0 +1,7 @@
+#!/bin/bash
+# EAMxx writes no output by default, so there is no output to turn off here
+
+# save benchmark timing info for provenance
+./xmlchange SAVE_TIMING=TRUE
+
+./xmlchange NTHRDS=1

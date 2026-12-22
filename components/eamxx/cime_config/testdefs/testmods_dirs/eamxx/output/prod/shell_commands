@@ -9,7 +9,11 @@ case_name=$(./xmlquery --value CASE)
 ./xmlchange BUDGETS=TRUE
 
 # Turn on cosp and set frequency
-$atmchange -b physics::atm_procs_list+="cosp"
+# SCREAM%GCM and SCREAM%MES already have cosp in the list, and adding it twice is an error
+compset=$(./xmlquery --value COMPSET)
+if [[ ! "${compset}" =~ _SCREAM%(GCM|MES)_ ]]; then
+    $atmchange -b physics::atm_procs_list+="cosp"
+fi
 $atmchange -b physics::cosp::cosp_frequency_units="hours"
 $atmchange -b physics::cosp::cosp_frequency=1
 
