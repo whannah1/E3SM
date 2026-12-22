@@ -522,7 +522,7 @@
 
 <compset>
   <alias>WCYCLXX1850</alias>
-  <lname>1850SOI%CMIP7_SCREAM%BETA_ELM%CNPRDCTCBCTOP_MPASSI_MPASO_MOSART_SGLC_SWAV</lname>
+  <lname>1850SOI%CMIP7_SCREAM%MES_ELM%CNPRDCTCBCTOP_MPASSI_MPASO_MOSART_SGLC_SWAV</lname>
 </compset>
 
 <compset>
@@ -530,10 +530,20 @@
   <lname>2010_SCREAM_ELM%SPBC_MPASSI_MPASO_MOSART_SGLC_SWAV</lname>
 </compset>
 
+<compset>
+  <alias>WCYCLXX2010-GCM</alias>
+  <lname>2010_SCREAM%GCM_ELM%SPBC_MPASSI_MPASO_MOSART_SGLC_SWAV</lname>
+</compset>
+
 <!-- EAMxx fully coupled with OMEGA ocean. NS = no spun-up ICs for omega and mpassi, for testing on small grids -->
 <compset>
   <alias>WCYCLXX1850NS-OMEGA</alias>
   <lname>1850%CMIP7_SCREAM_ELM%CNPRDCTCBCTOP_MPASSI_OMEGA_MOSART_SGLC_SWAV</lname>
+</compset>
+
+<compset>
+  <alias>WCYCLXX1850NS-OMEGA-GCM</alias>
+  <lname>1850%CMIP7_SCREAM%GCM_ELM%CNPRDCTCBCTOP_MPASSI_OMEGA_MOSART_SGLC_SWAV</lname>
 </compset>
 
 

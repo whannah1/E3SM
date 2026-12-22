@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+
+"""
+Check that the SCREAM%GCM and SCREAM%MES compsets generate the same namelist, except for
+a known list of tuning parameters. GCM is what the nightly tests run and MES is what gets
+tuned, so a v4 feature that is turned on for only one of them would go untested.
+
+If this fails, either a feature was added with phys="MES" instead of phys="GCM|MES" in
+namelist_defaults_eamxx.xml, or a new tuning parameter needs to be added to TUNING_PARAMS.
+
+This only generates namelists, so it does not need a case, a build, or a supported machine.
+"""
+
+import argparse, sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+EAMXX_DIR = Path(__file__).resolve().parent.parent
+sys.path.append(str(EAMXX_DIR / "cime_config"))
+
+from utils import GoodFormatter
+
+import eamxx_buildnml
+from eamxx_buildnml_impl import MockCase
+
+GRIDS = ("ne4np4.pg2", "ne30np4.pg2", "ne120np4.pg2", "ne256np4.pg2")
+
+# Parameters that are allowed to differ between GCM and MES (process::parameter)
+TUNING_PARAMS = (
+    "p3::spa_ccn_to_nc_factor",
+    "p3::accretion_prefactor",
+    "p3::autoconversion_prefactor",
+    "p3::autoconversion_qc_exponent",
+    "shoc::length_fac",
+    "gw::gw_convect_eff",
+    "gw::gw_convect_hdepth_scale",
+    "gw::gw_convect_hdepth_min",
+    "tms::drag_scaling_factor",
+    "rayleigh_friction::rayleigh_friction_decay_time",
+)
+
+###############################################################################
+class DefaultsCase(MockCase):
+###############################################################################
+    """
+    A mock case that returns a dummy string for variables that do not affect this check
+    """
+    def get_value(self, key):
+        value = super().get_value(key)
+        return "UNKNOWN" if value is None else value
+
+###############################################################################
+def get_params(phys, period, grid):
+###############################################################################
+    """
+    Generate the namelist for a compset, and return it as a dict (process::parameter -> value)
+    """
+    case = DefaultsCase({
+        "COMPSET"                : f"{period}_SCREAM%{phys}_ELM%SPBC_CICE%PRES_DOCN%DOM_SROF_SGLC_SWAV",
+        "ATM_GRID"               : grid,
+        "EAMXX_VGRID"            : "L128v4",
+        "CAM_TARGET"             : "theta-l_kokkos",
+        "ATM_NCPL"               : 48,
+        "SCREAM_ATMCHANGE_BUFFER": "",
+        "REST_OPTION"            : "never",
+        "TEST"                   : False,
+    })
+    defaults = ET.parse(EAMXX_DIR / "cime_config" / "namelist_defaults_eamxx.xml").getroot()
+    # pylint: disable=protected-access
+    root = eamxx_buildnml._create_raw_xml_file_impl(case, defaults)
+
+    params = {}
+    def add_leaves(node, path):
+        for child in node:
+            if len(child) > 0:
+                add_leaves(child, path + [child.tag])
+            else:
+                name = "::".join((path + [child.tag])[-2:])
+                params.setdefault(name, []).append((child.text or "").strip())
+    add_leaves(root, [])
+
+    return params
+
+###############################################################################
+def check_v4_physics_defaults(verbose):
+###############################################################################
+    success = True
+    for period in ("1850", "2010", "20TR"):
+        for grid in GRIDS:
+            gcm = get_params("GCM", period, grid)
+            mes = get_params("MES", period, grid)
+            for name in sorted(set(gcm) | set(mes)):
+                if gcm.get(name) == mes.get(name):
+                    continue
+                allowed = name in TUNING_PARAMS
+                success = success and allowed
+                if verbose or not allowed:
+                    status = "tuning" if allowed else "ERROR"
+                    print(f"{status}: {period} {grid} {name}: GCM={gcm.get(name)} MES={mes.get(name)}")
+
+    print("GCM and MES have the same features" if success else
+          "GCM and MES differ in parameters that are not in the list of tuning parameters")
+    return success
+
+###############################################################################
+def parse_command_line(args, description):
+###############################################################################
+    parser = argparse.ArgumentParser(
+        usage="""\n{0} [--verbose]
+OR
+{0} --help
+""".format(Path(args[0]).name),
+        description=description,
+        formatter_class=GoodFormatter
+    )
+    parser.add_argument("-v", "--verbose", action="store_true",
+                        help="Also print the tuning parameters that differ")
+
+    return parser.parse_args(args[1:])
+
+###############################################################################
+def _main_func(description):
+###############################################################################
+    success = check_v4_physics_defaults(**vars(parse_command_line(sys.argv, description)))
+    sys.exit(0 if success else 1)
+
+###############################################################################
+
+if __name__ == "__main__":
+    _main_func(__doc__)

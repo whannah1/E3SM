@@ -11,3 +11,6 @@ add_test(NAME scripts_tests
 
 add_test(NAME cime-nml-tests
          COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../cime-nml-tests)
+
+add_test(NAME check-v4-physics-defaults
+         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../check-v4-physics-defaults)
