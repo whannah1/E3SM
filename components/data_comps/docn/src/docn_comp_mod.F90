@@ -1131,6 +1131,7 @@ CONTAINS
 
     ! Parameters for zonally symmetric experiments
     real(r8), parameter ::   t0_max     = 27._r8
+    real(r8), parameter ::   t0_max16   = 31._r8 ! CAPERS plus4K
     real(r8), parameter ::   t0_min     = 0._r8
     real(r8), parameter ::   maxlat     = 60._r8*pio180
     real(r8), parameter ::   shift      = 5._r8*pio180
@@ -1155,8 +1156,8 @@ CONTAINS
 
     ! Control
 
-    if (sst_option < 1 .or. sst_option > 15) then
-       call shr_sys_abort ('prescribed_sst: ERROR: sst_option must be between 1 and 15')
+    if (sst_option < 1 .or. sst_option > 16) then
+       call shr_sys_abort ('prescribed_sst: ERROR: sst_option must be between 1 and 16')
     end if
 
     if (sst_option == 1 .or. sst_option == 6 .or. sst_option == 7 .or. sst_option == 8) then
@@ -1327,6 +1328,23 @@ CONTAINS
       do i = 1, lsize
         sst(i) = mean_SST + (delta_SST/2) * cos( rlat(i) * 360/54 )
       end do
+    end if
+
+    !-------------------------------------------------------------------------------
+    ! CAPERS plus4K - Qobs (option 3) with the maximum SST raised from 27C to 31C
+    ! The SST is still 0C poleward of 60 degrees, so the warming relative to option 3
+    ! is 4K at the equator and tapers to zero at 60 degrees
+
+    if (sst_option == 16) then
+       do i = 1,lsize
+          if (abs(rlat(i)) > maxlat) then
+             sst(i) = t0_min
+          else
+             tmp = sin(rlat(i)*pi*0.5_r8/maxlat)
+             tmp = (2._r8 - tmp*tmp*tmp*tmp - tmp*tmp)*0.5_r8
+             sst(i) = tmp*(t0_max16 - t0_min) + t0_min
+          end if
+       end do
     end if
     !-------------------------------------------------------------------------------
 

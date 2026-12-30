@@ -76,6 +76,14 @@ AQP9    = Control+10N
 AQP10   = Control+15N
 ```
 
+`AQP11` through `AQP15` are the RCEMIP-II mock-walker patterns. The remaining analytic pattern was added for the CAPERS intercomparison
+
+```text
+AQP16   = CAPERS plus4K = Qobs (AQP3) with the maximum SST raised from 27C to 31C
+```
+
+The SST in `AQP16` is still 0C poleward of 60 degrees, so the warming relative to `AQP3` is 4K at the equator and tapers to zero at 60 degrees.
+
 !!!NOTE
     When using aquaplanet mode the orbital parameters will take on the idealized values shown below such that there are no seasonal variations, but there is still a diurnal cycle.
     ```text
