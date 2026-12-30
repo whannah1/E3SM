@@ -883,7 +883,7 @@ be lost if SCREAM_HACK_XML is not enabled.
     <topography_filename hgrid="ne4np4">${DIN_LOC_ROOT}/atm/cam/topo/USGS-gtopo30_ne4np4pg2_16x_converted.c20200527.nc</topography_filename>
     <!-- Special case with non x6t or 16x topography file -->
     <topography_filename hgrid="ne0np4_conus_x4v1_lowcon">${DIN_LOC_ROOT}/atm/cam/topo/USGS_conusx4v1pg2_12x_consistentSGH_20200609.nc</topography_filename>
-    <!-- For aquaplanet run, unset the topography_filename (phis=0 is set in the constant_fields) -->
+    <!-- For aquaplanet run, unset the topography_filename (phis, sgh30, and sgh are set to 0 in the constant_fields) -->
     <topography_filename COMPSET=".*SCREAM%AQUA.*">UNSET</topography_filename>
     <!-- CA RRM grid -->
     <topography_filename hgrid="ne0np4_CAx32v1">${DIN_LOC_ROOT}/atm/cam/topo/USGS-gtopo30_CA_ne32_x32_v1_pg2_16xdel2.nc</topography_filename>
@@ -901,8 +901,11 @@ be lost if SCREAM_HACK_XML is not enabled.
     <constant_fields>
       <overrides open="true" leaf_type="array(real)" leaf_doc="Constant used to initialize a field (always)">
         <!-- Fields that we need to initialize, but are not in an initial condition file need to be inited here -->
-        <!-- For aquaplanet run, set phis=0 (there is no topography file) -->
+        <!-- For aquaplanet run, set all topography fields to 0 (there is no topography file) -->
+        <!-- sgh30 is only used by TMS and sgh by the gravity wave drag -->
         <phis COMPSET=".*SCREAM%AQUA.*">0.0</phis>
+        <sgh30 COMPSET=".*SCREAM%AQUA.*">0.0</sgh30>
+        <sgh COMPSET=".*SCREAM%AQUA.*">0.0</sgh>
         <surf_evap>0.0</surf_evap> <!-- TODO, Delete this when the IC fixes come in -->
         <precip_liq_surf_mass>0.0</precip_liq_surf_mass>
         <precip_ice_surf_mass>0.0</precip_ice_surf_mass>
