@@ -76,13 +76,6 @@ void run(std::mt19937_64& engine)
   params.set<std::string>("water_kind","Rain");
   auto diag_rain = diag_factory.create("WaterPath",comm,params, grid);
   diags.emplace("rwp",diag_rain);
-  // Cloud ice and precipitating ice
-  params.set<std::string>("water_kind","CloudIce");
-  auto diag_cice = diag_factory.create("WaterPath",comm,params, grid);
-  diags.emplace("ciwp",diag_cice);
-  params.set<std::string>("water_kind","PrecipIce");
-  auto diag_pice = diag_factory.create("WaterPath",comm,params, grid);
-  diags.emplace("piwp",diag_pice);
 
   // Set the required fields for the diagnostic.
   std::map<std::string,Field> input_fields;
@@ -151,27 +144,8 @@ void run(std::mt19937_64& engine)
     const auto& dp_v = dp_f.get_view<Real**>();
 
 
-    // Split qi randomly in two parts
-    auto& qi_cloud_f  = input_fields.at("qi_cloud");
-    auto& qi_precip_f = input_fields.at("qi_precip");
-    qi_cloud_f.deep_copy(qi_f);
-    qi_cloud_f.scale(pdf_alpha(engine));
-    qi_precip_f.deep_copy(qi_f);
-    qi_precip_f.update(qi_cloud_f,-1,1);
-
     for (const auto& dd : diags) {
       dd.second->compute(t0);
-    }
-    // Test 0: The cloud and precipitating ice paths should add up to the total ice path
-    {
-      auto sum = diags["ciwp"]->get().clone(CloneFlags::CopyData);
-      sum.update(diags["piwp"]->get(),1,1);
-      sum.sync_to_host();
-      iwp.sync_to_host();
-      const auto sum_h = sum.get_view<const Real*,Host>();
-      for (int icol=0; icol<ncols; ++icol) {
-        REQUIRE_THAT(sum_h(icol), Catch::Matchers::WithinRel(iwp_h(icol), 100*macheps));
-      }
     }
     // Test 1: The water path should be >= the maximum cell level mass per column
     {

@@ -8,8 +8,8 @@ namespace scream {
 namespace p3 {
 namespace unit_test {
 
-// Property tests for the output-only split of qi into cloud ice and precipitating ice
-TEST_CASE("p3_ice_category_diags", "[p3_functions]")
+// Property tests for the output-only ice fall speed and mean diameter
+TEST_CASE("p3_ice_diags", "[p3_functions]")
 {
   using P3F    = Functions<Real,DefaultDevice>;
   using C      = P3F::C;
@@ -24,7 +24,7 @@ TEST_CASE("p3_ice_category_diags", "[p3_functions]")
   constexpr int  n     = nmass*nrime + 1;
   constexpr Real qi0   = 1e-4;
 
-  KT::view_1d<Pack> fall_speed("",n), diam("",n), qi_cloud("",n), qi_precip("",n);
+  KT::view_1d<Pack> fall_speed("",n), diam("",n);
 
   auto run = [&](const P3F::P3Runtime& opts, const Real rhofaci) {
     Kokkos::parallel_for(Policy(0,n), KOKKOS_LAMBDA(const int i) {
@@ -32,10 +32,10 @@ TEST_CASE("p3_ice_category_diags", "[p3_functions]")
       const Real rime    = (i%nrime)/Real(nrime-1);
       const Real ni      = 1e6*Kokkos::pow(Real(10),-Real(i/nrime)*6/(nmass-1));
       const Real qi      = has_ice ? qi0 : Real(0);
-      P3F::ice_category_diags(tables.ice_table_vals,
+      P3F::ice_diags(tables.ice_table_vals,
                               Pack(qi), Pack(ni), Pack(rime*qi), Pack(rime*qi/400),
                               Pack(0.5), Pack(1), Pack(rhofaci),
-                              fall_speed(i), diam(i), qi_cloud(i), qi_precip(i), opts);
+                              fall_speed(i), diam(i), opts);
     });
     Kokkos::fence();
   };
@@ -46,49 +46,24 @@ TEST_CASE("p3_ice_category_diags", "[p3_functions]")
   };
 
   P3F::P3Runtime opts;
-  REQUIRE (opts.ice_precip_diam_threshold==Real(2e-3));
 
-  SECTION ("default_threshold") {
+  SECTION ("size_and_speed") {
     run(opts,1);
-    const auto vh = host(fall_speed), dh = host(diam), ch = host(qi_cloud), ph = host(qi_precip);
-    int num_cloud = 0, num_precip = 0;
+    const auto vh = host(fall_speed), dh = host(diam);
     for (int i=0; i<n-1; ++i) {
-      for (int s=0; s<Pack::n; ++s) {
-        REQUIRE (dh(i)[s]>0);
-        REQUIRE (vh(i)[s]>0);
-        // All of the ice is in one category or the other, based only on the diameter
-        const bool precip = dh(i)[s]>=opts.ice_precip_diam_threshold;
-        REQUIRE (ph(i)[s]==(precip ? Real(qi0) : Real(0)));
-        REQUIRE (ch(i)[s]==(precip ? Real(0) : Real(qi0)));
+      REQUIRE (vh(i)[0]>0);
+      REQUIRE (dh(i)[0]>0);
+      // For a given rime fraction, larger particles have a larger mean diameter
+      if (i>=nrime) {
+        REQUIRE (dh(i)[0]>=dh(i-nrime)[0]);
       }
-      if (ph(i)[0]>0) ++num_precip; else ++num_cloud;
     }
-    // Make sure the sweep covers both categories
-    REQUIRE (num_cloud>0);
-    REQUIRE (num_precip>0);
+    // The sweep goes from small crystals to large particles
+    REQUIRE (dh(0)[0]<Real(2e-4));
+    REQUIRE (dh(n-2)[0]>Real(2e-3));
     // No ice
     REQUIRE (vh(n-1)[0]==0);
     REQUIRE (dh(n-1)[0]==0);
-    REQUIRE (ch(n-1)[0]==0);
-    REQUIRE (ph(n-1)[0]==0);
-  }
-
-  SECTION ("threshold_limits") {
-    opts.ice_precip_diam_threshold = 0;
-    run(opts,1);
-    auto ch = host(qi_cloud), ph = host(qi_precip);
-    for (int i=0; i<n-1; ++i) {
-      REQUIRE (ch(i)[0]==0);
-      REQUIRE (ph(i)[0]==Real(qi0));
-    }
-    opts.ice_precip_diam_threshold = 1;
-    run(opts,1);
-    Kokkos::deep_copy(ch,qi_cloud);
-    Kokkos::deep_copy(ph,qi_precip);
-    for (int i=0; i<n-1; ++i) {
-      REQUIRE (ch(i)[0]==Real(qi0));
-      REQUIRE (ph(i)[0]==0);
-    }
   }
 
   SECTION ("fall_speed_factors") {

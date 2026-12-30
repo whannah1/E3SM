@@ -1,5 +1,5 @@
-#ifndef P3_ICE_CATEGORY_DIAGS_IMPL_HPP
-#define P3_ICE_CATEGORY_DIAGS_IMPL_HPP
+#ifndef P3_ICE_DIAGS_IMPL_HPP
+#define P3_ICE_DIAGS_IMPL_HPP
 
 #include "p3_functions.hpp" // for ETI only but harmless for GPU
 
@@ -7,18 +7,18 @@ namespace scream {
 namespace p3 {
 
 /*
- * Implementation of the output-only ice category diagnostics. Clients should NOT
+ * Implementation of the output-only ice diagnostics. Clients should NOT
  * #include this file, #include p3_functions.hpp instead.
  */
 
 template <typename S, typename D>
 KOKKOS_FUNCTION
 void Functions<S,D>
-::ice_category_diags(
+::ice_diags(
   const view_ice_table& ice_table_vals,
   const Pack& qi, const Pack& ni, const Pack& qm, const Pack& bm,
   const Pack& cld_frac_i, const Pack& inv_rho, const Pack& rhofaci,
-  Pack& fall_speed_qi, Pack& mean_diam_qi, Pack& qi_cloud, Pack& qi_precip,
+  Pack& fall_speed_qi, Pack& mean_diam_qi,
   const P3Runtime& runtime_options,
   const Mask& context)
 {
@@ -27,8 +27,6 @@ void Functions<S,D>
 
   fall_speed_qi = 0;
   mean_diam_qi  = 0;
-  qi_cloud      = qi;
-  qi_precip     = 0;
 
   const auto qi_gt_small = qi >= qsmall && context;
   if (qi_gt_small.any()) {
@@ -51,15 +49,10 @@ void Functions<S,D>
 
     // Mass-weighted mean diameter
     mean_diam_qi.set(qi_gt_small, apply_table_ice(10, ice_table_vals, table_ice, qi_gt_small));
-
-    // Split by size only, all of the ice in a cell goes to one category or the other
-    const auto is_precip = qi_gt_small && mean_diam_qi >= runtime_options.ice_precip_diam_threshold;
-    qi_precip.set(is_precip, qi);
-    qi_cloud.set(is_precip, 0);
   }
 }
 
 } // namespace p3
 } // namespace scream
 
-#endif // P3_ICE_CATEGORY_DIAGS_IMPL_HPP
+#endif // P3_ICE_DIAGS_IMPL_HPP

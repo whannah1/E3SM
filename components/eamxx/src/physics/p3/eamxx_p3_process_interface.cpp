@@ -154,9 +154,6 @@ void P3Microphysics::create_requests()
     add_field<Computed>("fall_speed_qi",       scalar3d_layout_mid, m/s,      grid_name, ps);
     add_field<Computed>("fall_speed_qr",       scalar3d_layout_mid, m/s,      grid_name, ps);
     add_field<Computed>("mean_diam_qi",        scalar3d_layout_mid, micron,   grid_name, ps);
-    // qi split by size (see ice_precip_diam_threshold), qi = qi_cloud + qi_precip
-    add_field<Computed>("qi_cloud",            scalar3d_layout_mid, kg/kg,    grid_name, ps);
-    add_field<Computed>("qi_precip",           scalar3d_layout_mid, kg/kg,    grid_name, ps);
   }
 
   // History Only: (all fields are just outputs and are really only meant for I/O purposes)
@@ -565,7 +562,6 @@ void P3Microphysics::initialize_impl (const RunType run_type)
     p3_hydro_diags.m_npack            = nk_pack;
     p3_hydro_diags.runtime_opts       = runtime_options;
     p3_hydro_diags.lookup_tables      = lookup_tables;
-    p3_hydro_diags.pseudo_density     = pseudo_density;
     p3_hydro_diags.pseudo_density_dry = pseudo_density_dry;
     p3_hydro_diags.dz                 = diag_inputs.dz;
     p3_hydro_diags.cld_frac_i         = diag_inputs.cld_frac_i;
@@ -579,8 +575,6 @@ void P3Microphysics::initialize_impl (const RunType run_type)
     p3_hydro_diags.fall_speed_qi      = get_field_out("fall_speed_qi").get_view<Pack**>();
     p3_hydro_diags.fall_speed_qr      = get_field_out("fall_speed_qr").get_view<Pack**>();
     p3_hydro_diags.mean_diam_qi       = get_field_out("mean_diam_qi").get_view<Pack**>();
-    p3_hydro_diags.qi_cloud           = get_field_out("qi_cloud").get_view<Pack**>();
-    p3_hydro_diags.qi_precip          = get_field_out("qi_precip").get_view<Pack**>();
   }
 
   // Setup WSM for internal local variables

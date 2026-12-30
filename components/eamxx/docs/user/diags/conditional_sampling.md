@@ -51,6 +51,23 @@ Use the special condition operand `lev`.
 - `p_mid.where(lev==0)`
 - `qv.where(lev<=10)`
 
+## Splitting P3 ice by size
+
+P3 has a single ice category. For comparison with models that have separate
+cloud ice and snow, the ice water path can be split by the mean diameter
+of the ice, `mean_diam_qi` (in micron), which requires `p3::extra_p3_diags=true`.
+E.g., with a 2 mm threshold:
+
+```yaml
+field_names:
+  - cloud_ice_path := qi.where(mean_diam_qi<2000).sum('lev',weights=pseudo_density)/gravit
+  - precip_ice_path := qi.where(mean_diam_qi>=2000).sum('lev',weights=pseudo_density)/gravit
+```
+
+The two add up to `IceWaterPath`. Use `weights=pseudo_density` rather than
+`weights='dp'`, since the latter gives a fill value instead of 0 in columns
+where no level meets the condition.
+
 ## Mask-only calculation
 
 Compute a mask stating where the condition is met.

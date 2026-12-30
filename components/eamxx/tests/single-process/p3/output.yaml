@@ -30,11 +30,9 @@ field_names:
   - fall_speed_qi
   - fall_speed_qr
   - mean_diam_qi
-  - qi_cloud
-  - qi_precip
   - IceWaterPath
-  - CloudIceWaterPath
-  - PrecipIceWaterPath
+  - CloudIceWaterPath := qi.where(mean_diam_qi<2000).sum('lev',weights=pseudo_density)/gravit
+  - PrecipIceWaterPath := qi.where(mean_diam_qi>=2000).sum('lev',weights=pseudo_density)/gravit
 output_control:
   frequency: 1
   frequency_units: nsteps

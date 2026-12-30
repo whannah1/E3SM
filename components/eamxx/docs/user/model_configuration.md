@@ -533,8 +533,6 @@ I/O interface of EAMxx. There are two types of diagnostic outputs:
         - `VapWaterPath`
         - `RainWaterPath`
         - `RimeWaterPath`
-        - `CloudIceWaterPath` (requires `p3::extra_p3_diags=true`)
-        - `PrecipIceWaterPath` (requires `p3::extra_p3_diags=true`)
         - `ShortwaveCloudForcing`
         - `LongwaveCloudForcing`
         - `RelativeHumidity`

@@ -9,7 +9,7 @@ if (NOT EAMXX_ENABLE_GPU OR Kokkos_ENABLE_CUDA_RELOCATABLE_DEVICE_CODE OR Kokkos
     eti/p3_upwind.cpp
     eti/p3_cloud_sed.cpp
     eti/p3_ice_sed.cpp
-    eti/p3_ice_category_diags.cpp
+    eti/p3_ice_diags.cpp
     eti/p3_ice_collection.cpp
     eti/p3_ice_melting.cpp
     eti/p3_rain_sed.cpp

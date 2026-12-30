@@ -405,7 +405,6 @@ public:
       Kokkos::parallel_for(Kokkos::TeamVectorRange(team, m_npack), [&] (const Int& k) {
         const auto range_mask = ekat::range<IntPack>(k*Pack::n) < m_nlev;
 
-        const Pack& dp     = pseudo_density(icol,k);
         const Pack& dp_dry = pseudo_density_dry(icol,k);
 
         // Air density factors for the fall speeds, same as p3_main_part1
@@ -415,15 +414,12 @@ public:
         const Pack rhofaci = pow(rho_600mb *inv_rho, sp(.54));
 
         // Ice
-        Pack diam, qi_cloud_dry, qi_precip_dry;
-        P3F::ice_category_diags(lookup_tables.ice_table_vals,
-                                qi(icol,k), ni(icol,k), qm(icol,k), bm(icol,k),
-                                cld_frac_i(icol,k), inv_rho, rhofaci,
-                                fall_speed_qi(icol,k), diam, qi_cloud_dry, qi_precip_dry,
-                                runtime_opts, range_mask);
+        Pack diam;
+        P3F::ice_diags(lookup_tables.ice_table_vals,
+                       qi(icol,k), ni(icol,k), qm(icol,k), bm(icol,k),
+                       cld_frac_i(icol,k), inv_rho, rhofaci,
+                       fall_speed_qi(icol,k), diam, runtime_opts, range_mask);
         mean_diam_qi(icol,k) = diam*1e6; // m to micron
-        qi_cloud(icol,k)  = PF::calculate_wetmmr_from_drymmr_dp_based(qi_cloud_dry, dp,dp_dry);
-        qi_precip(icol,k) = PF::calculate_wetmmr_from_drymmr_dp_based(qi_precip_dry,dp,dp_dry);
 
         // Rain
         const auto qr_gt_small = qr(icol,k) >= qsmall && range_mask;
@@ -442,11 +438,10 @@ public:
     P3F::P3Runtime      runtime_opts;
     P3F::P3LookupTables lookup_tables;
     // IN
-    view_2d_const pseudo_density, pseudo_density_dry;
-    view_2d_const dz, cld_frac_i, cld_frac_r;
+    view_2d_const pseudo_density_dry, dz, cld_frac_i, cld_frac_r;
     view_2d_const qi, ni, qm, bm, qr, nr;
     // OUT
-    view_2d fall_speed_qi, fall_speed_qr, mean_diam_qi, qi_cloud, qi_precip;
+    view_2d fall_speed_qi, fall_speed_qr, mean_diam_qi;
   }; // p3_hydrometeor_diags
   /* --------------------------------------------------------------------------------------------*/
 
