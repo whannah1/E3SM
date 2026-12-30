@@ -29,6 +29,13 @@ eff_radius_qi,effective_radius_of_cloud_ice_particles,ice particle effective rad
 eff_radius_qc,effective_radius_of_cloud_liquid_water_particles,liquid particle effective radius
 eff_radius_qc_at_cldtop,effective_radius_of_cloud_liquid_water_particles_at_liquid_water_cloud_top,
 eff_radius_qr,effective_radius_of_cloud_rain_particles,rain particle effective radius
+fall_speed_qi,,mass-weighted ice fall speed
+fall_speed_qr,,mass-weighted rain fall speed
+mean_diam_qi,,mass-weighted mean ice diameter
+qi_cloud,,mixing ratio of ice below the precipitating ice size threshold
+qi_precip,,mixing ratio of ice at or above the precipitating ice size threshold
+SW_heating_pdel,,shortwave heating rate times pseudo density
+LW_heating_pdel,,longwave heating rate times pseudo density
 qv,humidity_mixing_ratio,water vapor mixing ratio
 cldfrac_ice_at_cldtop,ice_cloud_area_fraction,
 cldfrac_ice,ice_cloud_area_fraction_in_atmosphere_layer,
@@ -63,6 +70,8 @@ AtmosphereDensity,air_density,air density
 PotentialTemperature,air_potential_temperature,potential temperature
 SeaLevelPressure,air_pressure_at_mean_sea_level,air pressure at sea level
 IceWaterPath,atmosphere_mass_content_of_cloud_ice,total ice water path
+CloudIceWaterPath,,water path of ice below the precipitating ice size threshold
+PrecipIceWaterPath,,water path of ice at or above the precipitating ice size threshold
 LiqWaterPath,atmosphere_mass_content_of_cloud_liquid_water,total liquid water path
 VapWaterPath,atmosphere_mass_content_of_water_vapor,total water vapor path
 AerosolOpticalDepth550nm,atmosphere_optical_thickness_due_to_ambient_aerosol_particles,

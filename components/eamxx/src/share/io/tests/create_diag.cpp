@@ -62,6 +62,14 @@ TEST_CASE("create_diag")
     REQUIRE (std::dynamic_pointer_cast<WaterPath>(d5)!=nullptr);
     REQUIRE (d5->get_params().get<std::string>("water_kind")=="Vap");
 
+    auto d6 = create_diagnostic("CloudIceWaterPath",grid);
+    REQUIRE (std::dynamic_pointer_cast<WaterPath>(d6)!=nullptr);
+    REQUIRE (d6->get_params().get<std::string>("water_kind")=="CloudIce");
+
+    auto d7 = create_diagnostic("PrecipIceWaterPath",grid);
+    REQUIRE (std::dynamic_pointer_cast<WaterPath>(d7)!=nullptr);
+    REQUIRE (d7->get_params().get<std::string>("water_kind")=="PrecipIce");
+
     // Each name is one of the outputs of NumberPath, which computes all three
     for (const std::string n : {"LiqNumberPath","IceNumberPath","RainNumberPath"}) {
       auto d = create_diagnostic(n,grid);

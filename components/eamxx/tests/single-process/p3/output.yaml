@@ -27,6 +27,14 @@ field_names:
   - rainfrac
   - p3_T_mid_tend
   - p3_qc_tend
+  - fall_speed_qi
+  - fall_speed_qr
+  - mean_diam_qi
+  - qi_cloud
+  - qi_precip
+  - IceWaterPath
+  - CloudIceWaterPath
+  - PrecipIceWaterPath
 output_control:
   frequency: 1
   frequency_units: nsteps

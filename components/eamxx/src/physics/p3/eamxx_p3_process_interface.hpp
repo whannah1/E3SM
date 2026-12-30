@@ -386,6 +386,69 @@ public:
     }
   }; // p3_postamble
   /* --------------------------------------------------------------------------------------------*/
+  // Structure to compute output-only hydrometeor diagnostics (only when extra_p3_diags=true).
+  // This must run after p3_main and before p3_postamble, while the state is still in terms of
+  // dry mixing ratios. The P3 state is not modified.
+  struct p3_hydrometeor_diags {
+    p3_hydrometeor_diags() = default;
+
+    KOKKOS_INLINE_FUNCTION
+    void operator()(const KT::MemberType& team) const {
+      using C = P3F::C;
+      constexpr Real qsmall     = C::QSMALL;
+      constexpr Real rho_1000mb = C::RHO_1000MB.value;
+      constexpr Real rho_600mb  = C::RHO_600MB;
+      constexpr Real gravit     = C::gravit.value;
+
+      const int icol = team.league_rank();
+
+      Kokkos::parallel_for(Kokkos::TeamVectorRange(team, m_npack), [&] (const Int& k) {
+        const auto range_mask = ekat::range<IntPack>(k*Pack::n) < m_nlev;
+
+        const Pack& dp     = pseudo_density(icol,k);
+        const Pack& dp_dry = pseudo_density_dry(icol,k);
+
+        // Air density factors for the fall speeds, same as p3_main_part1
+        Pack inv_rho(1);
+        inv_rho.set(range_mask, dz(icol,k)*gravit/dp_dry);
+        const Pack rhofacr = pow(rho_1000mb*inv_rho, sp(.54));
+        const Pack rhofaci = pow(rho_600mb *inv_rho, sp(.54));
+
+        // Ice
+        Pack diam, qi_cloud_dry, qi_precip_dry;
+        P3F::ice_category_diags(lookup_tables.ice_table_vals,
+                                qi(icol,k), ni(icol,k), qm(icol,k), bm(icol,k),
+                                cld_frac_i(icol,k), inv_rho, rhofaci,
+                                fall_speed_qi(icol,k), diam, qi_cloud_dry, qi_precip_dry,
+                                runtime_opts, range_mask);
+        mean_diam_qi(icol,k) = diam*1e6; // m to micron
+        qi_cloud(icol,k)  = PF::calculate_wetmmr_from_drymmr_dp_based(qi_cloud_dry, dp,dp_dry);
+        qi_precip(icol,k) = PF::calculate_wetmmr_from_drymmr_dp_based(qi_precip_dry,dp,dp_dry);
+
+        // Rain
+        const auto qr_gt_small = qr(icol,k) >= qsmall && range_mask;
+        const Pack qr_incld = qr(icol,k)/cld_frac_r(icol,k);
+        Pack nr_incld = nr(icol,k)/cld_frac_r(icol,k);
+        Pack mu_r(0), lamr(0), v_qr(0), v_nr(0);
+        P3F::compute_rain_fall_velocity(lookup_tables.vn_table_vals, lookup_tables.vm_table_vals,
+                                        qr_incld, rhofacr, nr_incld, mu_r, lamr, v_qr, v_nr,
+                                        runtime_opts, qr_gt_small);
+        fall_speed_qr(icol,k) = v_qr;
+      });
+    } // operator()
+
+    // Local variables
+    int m_nlev, m_npack;
+    P3F::P3Runtime      runtime_opts;
+    P3F::P3LookupTables lookup_tables;
+    // IN
+    view_2d_const pseudo_density, pseudo_density_dry;
+    view_2d_const dz, cld_frac_i, cld_frac_r;
+    view_2d_const qi, ni, qm, bm, qr, nr;
+    // OUT
+    view_2d fall_speed_qi, fall_speed_qr, mean_diam_qi, qi_cloud, qi_precip;
+  }; // p3_hydrometeor_diags
+  /* --------------------------------------------------------------------------------------------*/
 
   // Structure for storing local variables initialized using the ATMBufferManager
   struct Buffer {
@@ -468,6 +531,7 @@ protected:
   P3F::P3Runtime           runtime_options;
   p3_preamble              p3_preproc;
   p3_postamble             p3_postproc;
+  p3_hydrometeor_diags     p3_hydro_diags;
 
   // WSM for internal local variables
   ekat::WorkspaceManager<Pack, KT::Device> workspace_mgr;

@@ -67,6 +67,18 @@ void P3Microphysics::run_impl (const double dt)
                workspace_mgr, m_num_cols, m_num_levs);
   stop_timer("EAMxx::P3::p3_main");
 
+  // Output-only diagnostics, must come before post-processing (uses dry mixing ratios)
+  if (runtime_options.extra_p3_diags) {
+    start_timer("EAMxx::P3::hydrometeor_diags");
+    Kokkos::parallel_for(
+      "p3_hydrometeor_diags",
+      policy,
+      p3_hydro_diags
+    );
+    Kokkos::fence();
+    stop_timer("EAMxx::P3::hydrometeor_diags");
+  }
+
   // Conduct the post-processing of the p3_main output.
   start_timer("EAMxx::P3::post_process");
   Kokkos::parallel_for(

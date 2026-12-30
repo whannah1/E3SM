@@ -126,6 +126,7 @@ template <typename ScalarT, typename DeviceT> struct Functions {
     Scalar immersion_freezing_exponent          = 0.65;
     Scalar deposition_nucleation_exponent       = 0.304;
     Scalar ice_sedimentation_factor             = 1.0;
+    Scalar ice_precip_diam_threshold            = 2.0e-3;
     bool do_ice_production                      = true;
     bool set_cld_frac_l_to_one                  = false;
     bool set_cld_frac_i_to_one                  = false;
@@ -167,6 +168,8 @@ template <typename ScalarT, typename DeviceT> struct Functions {
           params.get<double>("deposition_nucleation_exponent", deposition_nucleation_exponent);
       ice_sedimentation_factor =
           params.get<double>("ice_sedimentation_factor", ice_sedimentation_factor);
+      ice_precip_diam_threshold =
+          params.get<double>("ice_precip_diam_threshold", ice_precip_diam_threshold);
       do_ice_production     = params.get<bool>("do_ice_production", do_ice_production);
       set_cld_frac_l_to_one = params.get<bool>("set_cld_frac_l_to_one", set_cld_frac_l_to_one);
       set_cld_frac_i_to_one = params.get<bool>("set_cld_frac_i_to_one", set_cld_frac_i_to_one);
@@ -753,6 +756,21 @@ template <typename ScalarT, typename DeviceT> struct Functions {
                                   const P3Runtime &runtime_options,
                                   const Mask &context = Mask(true));
 
+  //--------------------------------------------------------------------------------
+  //  Output-only ice diagnostics: mass-weighted fall speed [m/s] and mean diameter [m],
+  //  and qi split by size into "cloud" ice and "precipitating" ice. P3 has a single ice
+  //  category, so this split is only meant for comparison with models that have discrete
+  //  categories. All ice with a mean diameter of at least ice_precip_diam_threshold is
+  //  precipitating, regardless of riming, so it includes snow, graupel, and hail.
+  //--------------------------------------------------------------------------------
+  KOKKOS_FUNCTION
+  static void ice_category_diags(const view_ice_table &ice_table_vals, const Pack &qi,
+                                 const Pack &ni, const Pack &qm, const Pack &bm,
+                                 const Pack &cld_frac_i, const Pack &inv_rho, const Pack &rhofaci,
+                                 Pack &fall_speed_qi, Pack &mean_diam_qi, Pack &qi_cloud,
+                                 Pack &qi_precip, const P3Runtime &runtime_options,
+                                 const Mask &context = Mask(true));
+
   // TODO - comment
   KOKKOS_FUNCTION
   static void compute_rain_fall_velocity(const view_2d_table &vn_table_vals,
@@ -1257,6 +1275,7 @@ constexpr ScalarT Functions<ScalarT, DeviceT>::P3C::lookup_table_1a_dum1_c;
 #include "p3_ice_melting_impl.hpp"
 #include "p3_ice_nucleation_impl.hpp"
 #include "p3_ice_relaxation_timescale_impl.hpp"
+#include "p3_ice_category_diags_impl.hpp"
 #include "p3_ice_sed_impl.hpp"
 #include "p3_ice_supersat_conservation_impl.hpp"
 #include "p3_impose_max_total_ni_impl.hpp"

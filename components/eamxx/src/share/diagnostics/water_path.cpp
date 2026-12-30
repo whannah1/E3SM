@@ -27,11 +27,15 @@ WaterPath (const ekat::Comm& comm, const ekat::ParameterList& params,
     m_qname = "qm";
   } else if (m_kind=="Vap") {
     m_qname = "qv";
+  } else if (m_kind=="CloudIce") {
+    m_qname = "qi_cloud";
+  } else if (m_kind=="PrecipIce") {
+    m_qname = "qi_precip";
   } else {
     EKAT_ERROR_MSG (
         "Error! Invalid choice for 'WaterKind' in WaterPath.\n"
         "  - input value: " + m_kind + "\n"
-        "  - valid values: Liq, Ice, Rain, Rime, Vap\n");
+        "  - valid values: Liq, Ice, Rain, Rime, Vap, CloudIce, PrecipIce\n");
   }
 
   m_field_in_names.push_back("pseudo_density");

@@ -128,7 +128,7 @@ create_diagnostic (const std::string& diag_field_name,
   for (std::string k : {"liq","ice","total"}) {
     named_variants["precip_" + k + "_surf_mass_flux"] = {"precip_surf_mass_flux","precip_type",k};
   }
-  for (std::string k : {"Ice","Liq","Rain","Rime","Vap"}) {
+  for (std::string k : {"Ice","Liq","Rain","Rime","Vap","CloudIce","PrecipIce"}) {
     named_variants[k + "WaterPath"] = {"WaterPath","water_kind",k};
   }
   for (std::string k : {"Ice","Liq","Rain"}) {

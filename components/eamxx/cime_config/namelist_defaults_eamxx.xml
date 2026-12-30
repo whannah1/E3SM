@@ -269,6 +269,7 @@ be lost if SCREAM_HACK_XML is not enabled.
       <set_cld_frac_i_to_one type="logical" doc="set P3 input ice cloud fraction to 1 everywhere">false</set_cld_frac_i_to_one>
       <use_separate_ice_liq_frac type="logical" doc="use separate ice and liquid cloud fractions from shoc">false</use_separate_ice_liq_frac>
       <extra_p3_diags type="logical" doc="Extra P3 diagnostics">false</extra_p3_diags>
+      <ice_precip_diam_threshold type="real" doc="Mass-weighted mean diameter in meter at which ice counts as precipitating (qi_precip) instead of cloud ice (qi_cloud), diagnostic only, needs extra_p3_diags" constraints="ge 0">2.0e-3</ice_precip_diam_threshold>
       <!-- update defaults for BETA config only (recipe 2+) -->
       <spa_ccn_to_nc_factor       COMPSET=".*_SCREAM%BETA.*">750.0</spa_ccn_to_nc_factor>
       <autoconversion_prefactor   COMPSET=".*_SCREAM%BETA.*">2960.0</autoconversion_prefactor>
