@@ -209,6 +209,10 @@ void RRTMGPRadiation::create_requests() {
   add_field<Computed>("LW_clnsky_flux_up", scalar3d_int, W/m2, grid_name);
   add_field<Computed>("LW_clnsky_flux_dn", scalar3d_int, W/m2, grid_name);
   add_field<Computed>("rad_heating_pdel", scalar3d_mid, Pa*K/s, grid_name);
+  // SW and LW parts of rad_heating_pdel, only used for output. To get the heating rate [K/s] that is
+  // applied on any step (including steps where radiation is not called) divide by pseudo_density.
+  add_field<Computed>("SW_heating_pdel", scalar3d_mid, Pa*K/s, grid_name);
+  add_field<Computed>("LW_heating_pdel", scalar3d_mid, Pa*K/s, grid_name);
   // Cloud properties added as computed fields for diagnostic purposes
   add_field<Computed>("cldlow"        , scalar2d, none, grid_name);
   add_field<Computed>("cldmed"        , scalar2d, none, grid_name);
@@ -624,6 +628,8 @@ void RRTMGPRadiation::run_impl (const double dt) {
   auto d_lw_clnsky_flux_up = get_field_out("LW_clnsky_flux_up").get_view<Real**>();
   auto d_lw_clnsky_flux_dn = get_field_out("LW_clnsky_flux_dn").get_view<Real**>();
   auto d_rad_heating_pdel = get_field_out("rad_heating_pdel").get_view<Real**>();
+  auto d_sw_heating_pdel = get_field_out("SW_heating_pdel").get_view<Real**>();
+  auto d_lw_heating_pdel = get_field_out("LW_heating_pdel").get_view<Real**>();
   auto d_sfc_flux_dir_vis = get_field_out("sfc_flux_dir_vis").get_view<Real*>();
   auto d_sfc_flux_dir_nir = get_field_out("sfc_flux_dir_nir").get_view<Real*>();
   auto d_sfc_flux_dif_vis = get_field_out("sfc_flux_dif_vis").get_view<Real*>();
@@ -1072,6 +1078,9 @@ void RRTMGPRadiation::run_impl (const double dt) {
           Kokkos::parallel_for(Kokkos::TeamVectorRange(team, nlay), [&] (const int& ilay) {
             // Combine SW and LW heating into a net heating tendency; use d_rad_heating_pdel temporarily
             d_rad_heating_pdel(icol,ilay) = sw_heating_k(idx,ilay) + lw_heating_k(idx,ilay);
+            // Keep the separate SW and LW parts for output
+            d_sw_heating_pdel(icol,ilay) = d_pdel(icol,ilay) * sw_heating_k(idx,ilay);
+            d_lw_heating_pdel(icol,ilay) = d_pdel(icol,ilay) * lw_heating_k(idx,ilay);
           });
         });
       }

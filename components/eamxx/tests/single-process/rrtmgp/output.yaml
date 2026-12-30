@@ -16,6 +16,8 @@ field_names:
   - sfc_flux_lw_dn
   - sfc_flux_sw_net
   - rad_heating_pdel
+  - SW_heating_pdel
+  - LW_heating_pdel
   # AeroCom in RRTMGP
   - cdnc_at_cldtop
   - cldfrac_tot_at_cldtop
