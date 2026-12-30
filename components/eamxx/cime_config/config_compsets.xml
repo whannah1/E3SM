@@ -19,13 +19,13 @@
   <!-- The EQNX_ prefix sets a perpetual equinox orbit in the coupler, consistent with -->
   <!-- the orbital parameters that EAMxx uses for SCREAM%AQUA -->
   <compset>
-    <alias>F2000-SCREAMv1-AQP1</alias> <!-- atm aquaplanet compset (using SCREAMv1), 2000 initial conditions -->
+    <alias>FAQP-SCREAMv1</alias> <!-- atm aquaplanet compset (using SCREAMv1), perpetual equinox -->
     <lname>EQNX_SCREAM%AQUA_SLND_SICE_DOCN%AQP1_SROF_SGLC_SWAV</lname>
     <support_level>Experimental, under development</support_level>
   </compset>
 
   <compset>
-    <alias>F2000-SCREAMv1-AQP1-noAero</alias> <!-- atm aquaplanet compset (using SCREAMv1), 2000 initial conditions, turn of Aerosol forcing -->
+    <alias>FAQP-SCREAMv1-noAero</alias> <!-- atm aquaplanet compset (using SCREAMv1), perpetual equinox, turn off Aerosol forcing -->
     <lname>EQNX_SCREAM%AQUA-noAero_SLND_SICE_DOCN%AQP1_SROF_SGLC_SWAV</lname>
     <support_level>Experimental, under development</support_level>
   </compset>

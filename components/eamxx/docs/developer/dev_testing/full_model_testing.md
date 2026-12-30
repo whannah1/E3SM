@@ -95,7 +95,7 @@ source file.
             "inherit" : ("e3sm_eamxx_mam4xx_v1_lowres"),
             "tests" : (
                 "ERP_D_Lh4.ne4_ne4.F2010-SCREAMv1.eamxx-output-preset-1",
-                "ERS_Ln9.ne4_ne4.F2000-SCREAMv1-AQP1.eamxx-output-preset-2",
+                "ERS_Ln9.ne4_ne4.FAQP-SCREAMv1.eamxx-output-preset-2",
                 "SMS_D_Ln9.ne4_ne4.F2010-SCREAMv1-noAero.eamxx-output-preset-3",
                 "ERP_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-output-preset-4",
                 "ERS_D_Ln22.ne4pg2_ne4pg2.F2010-SCREAMv1.eamxx-rad_frequency_2--eamxx-output-preset-5",
