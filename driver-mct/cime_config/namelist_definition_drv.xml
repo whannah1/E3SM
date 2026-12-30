@@ -624,9 +624,12 @@
       "fixed_parameters" uses the orb_eccen, orb_mvelp, and orb_obliq to set
       the orbital parameters which then remain constant through the model
       integration. [fixed_year, variable_year, fixed_parameters]  (default: 'fixed_year'.)
+      Compsets that start with EQNX_ use a perpetual equinox, which is fixed_parameters with
+      orb_eccen, orb_mvelp, and orb_obliq set to 0.
     </desc>
     <values>
       <value>fixed_year</value>
+      <value iyear="EQNX">fixed_parameters</value>
     </values>
   </entry>
 
@@ -664,6 +667,7 @@
     </desc>
     <values>
       <value>1.e36</value>
+      <value iyear="EQNX">0.0</value>
     </values>
   </entry>
 
@@ -677,6 +681,7 @@
     </desc>
     <values>
       <value>1.e36</value>
+      <value iyear="EQNX">0.0</value>
     </values>
   </entry>
 
@@ -690,6 +695,7 @@
     </desc>
     <values>
       <value>1.e36</value>
+      <value iyear="EQNX">0.0</value>
     </values>
   </entry>
 

@@ -1036,6 +1036,7 @@
     <desc compset="_TEST" >--DO NOT USE FOR LONG SIMULATIONS:</desc>
     <desc compset="1850_">pre-industrial:</desc>
     <desc compset="2000_">present day:</desc>
+    <desc compset="EQNX_">perpetual equinox:</desc>
     <desc compset="HIST_">Historical 1850 to 2000 transient:</desc>
     <desc compset="20TR_">Historical 1850 to 2000 transient:</desc>
     <desc compset="AMIP_">AMIP for stand-alone cam:</desc>
