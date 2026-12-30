@@ -700,11 +700,11 @@ be lost if SCREAM_HACK_XML is not enabled.
       <orbital_year>-9999</orbital_year>
       <orbital_year COMPSET="2010_.*">2010</orbital_year>
       <orbital_eccentricity type="real">-9999.0</orbital_eccentricity>
-      <orbital_eccentricity COMPSET=".*SCREAM%AQUA.*">0.0</orbital_eccentricity>
+      <orbital_eccentricity COMPSET="EQNX_.*">0.0</orbital_eccentricity>
       <orbital_obliquity type="real">-9999.0</orbital_obliquity>
-      <orbital_obliquity COMPSET=".*SCREAM%AQUA.*">0.0</orbital_obliquity>
+      <orbital_obliquity COMPSET="EQNX_.*">0.0</orbital_obliquity>
       <orbital_mvelp type="real">-9999.0</orbital_mvelp>
-      <orbital_mvelp COMPSET=".*SCREAM%AQUA.*">0.0</orbital_mvelp>
+      <orbital_mvelp COMPSET="EQNX_.*">0.0</orbital_mvelp>
 
       <!-- Option for prescribing an invariant solar constant -->
       <fixed_total_solar_irradiance>-9999.0</fixed_total_solar_irradiance>
